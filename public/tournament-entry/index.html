@@ -271,7 +271,6 @@
                             loading="lazy"
                             onerror="this.src='https://res.cloudinary.com/doha9yjng/image/upload/v1767703187/IMG_1190_sch64m.webp'"
                         />
-                        ${tournament.pinned ? '<div class="pinned-badge" title="Pinned tournament">📌</div>' : ''}
                     </div>
                     <div class="tournament-product-meta">
                         <h3 class="tournament-product-title">${title}</h3>
@@ -316,19 +315,6 @@
     </script>
 
     <style>
-        .pinned-badge {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            background: rgba(255, 193, 7, 0.9);
-            color: #212529;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 0.9rem;
-            font-weight: bold;
-            z-index: 2;
-        }
-        
         .tournament-product-image-wrapper {
             position: relative;
         }
