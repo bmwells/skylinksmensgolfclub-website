@@ -125,13 +125,13 @@
             </div>
         </div>
         
-        <!-- Step 2: Additional Players and Starting Time -->
+        <!-- Step 2: Additional Player and Starting Time -->
         <div id="step2-content" style="display: none;">
-            <h3 id="member-modal-title" style="margin-top:0;">Additional Players (Optional)</h3>
+            <h3 id="member-modal-title" style="margin-top:0;">Additional Player (Optional)</h3>
             
             <!-- Player 2 -->
             <div class="additional-player-section">
-                <h4 style="margin: 20px 0 10px 0; font-size: 1.1rem; color: #555;">Player #2 (Optional)</h4>
+                <h4 style="margin: 0 0 8px 0; font-size: 1.1rem; color: #555;">Player #2 (Optional)</h4>
                 <div class="row">
                     <div class="col">
                         <label for="modal-name2">Name</label>
@@ -187,108 +187,16 @@
                 </div>
             </div>
             
-            <!-- Player 3 -->
-            <div class="additional-player-section">
-                <h4 style="margin: 20px 0 10px 0; font-size: 1.1rem; color: #555;">Player #3 (Optional)</h4>
-                <div class="row">
-                    <div class="col">
-                        <label for="modal-name3">Name</label>
-                        <div class="input-wrapper">
-                            <input id="modal-name3" placeholder="First and Last Name" autocomplete="off" 
-                                   pattern="^[A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,30}\s+[A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,30}$"
-                                   title="Enter exactly two names (first and last). Only letters, hyphens, and apostrophes allowed. Each name must be 2-30 characters." />
-                            <div class="loading-spinner" id="name3-loading" style="display: none;">
-                                <div class="spinner"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="row">
-                    <div class="col">
-                        <label for="modal-email3">Email</label>
-                        <input id="modal-email3" type="email" placeholder="" />
-                    </div>
-                    <div class="col">
-                        <label for="modal-phone3">Phone</label>
-                        <input id="modal-phone3" placeholder="" maxlength="14" />
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col">
-                        <label for="modal-ghin3">GHIN #</label>
-                        <input id="modal-ghin3" placeholder="" maxlength="8" pattern="\d{1,8}" />
-                    </div>
-                </div>
-
-                <!-- Pay for Player checkbox -->
-                <div class="row">
-                    <div class="col" style="display: flex; align-items: center; gap: 10px; margin-top: 5px;">
-                        <input type="checkbox" id="pay-player3" name="pay-player3" style="width: 18px; height: 18px;">
-                        <label for="pay-player3" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
-                            Pay for Player
-                        </label>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Player 4 -->
-            <div class="additional-player-section">
-                <h4 style="margin: 20px 0 10px 0; font-size: 1.1rem; color: #555;">Player #4 (Optional)</h4>
-                <div class="row">
-                    <div class="col">
-                        <label for="modal-name4">Name</label>
-                        <div class="input-wrapper">
-                            <input id="modal-name4" placeholder="First and Last Name" autocomplete="off" 
-                                   pattern="^[A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,30}\s+[A-Za-zÀ-ÖØ-öø-ÿ'\-]{2,30}$"
-                                   title="Enter exactly two names (first and last). Only letters, hyphens, and apostrophes allowed. Each name must be 2-30 characters." />
-                            <div class="loading-spinner" id="name4-loading" style="display: none;">
-                                <div class="spinner"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="row">
-                    <div class="col">
-                        <label for="modal-email4">Email</label>
-                        <input id="modal-email4" type="email" placeholder="" />
-                    </div>
-                    <div class="col">
-                        <label for="modal-phone4">Phone</label>
-                        <input id="modal-phone4" placeholder="" maxlength="14" />
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col">
-                        <label for="modal-ghin4">GHIN #</label>
-                        <input id="modal-ghin4" placeholder="" maxlength="8" pattern="\d{1,8}" />
-                    </div>
-                </div>
-
-                <!-- Pay for Player checkbox -->
-                <div class="row">
-                    <div class="col" style="display: flex; align-items: center; gap: 10px; margin-top: 5px;">
-                        <input type="checkbox" id="pay-player4" name="pay-player4" style="width: 18px; height: 18px;">
-                        <label for="pay-player4" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
-                            Pay for Player
-                        </label>
-                    </div>
-                </div>
-            </div>
-            
             <!-- Notes Section -->
-            <div class="row" style="margin-top: 15px;">
+            <div class="row">
                 <div class="col">
                     <label for="modal-notes">Notes (Optional)</label>
-                    <textarea id="modal-notes" rows="3" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; resize: vertical;" placeholder="Any special requests or notes..."></textarea>
+                    <textarea id="modal-notes" rows="2" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; resize: vertical;" placeholder="Any special requests or notes..."></textarea>
                 </div>
             </div>
             
             <!-- Starting Time Selection -->
-            <div class="row" style="margin-top: 20px;">
+            <div class="row" style="margin-top: 8px;">
                 <div class="col">
                     <label for="starting-time">Requested Starting Time *</label>
                     <select id="starting-time" required style="width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem;">
@@ -430,7 +338,7 @@ function setupTournamentNameValidation() {
 
 // Update fee display for additional players
 function updatePlayerFees(fee) {
-    for (let i = 2; i <= 4; i++) {
+    for (let i = 2; i <= 2; i++) {
         const span = document.getElementById(`player-fee-display${i}`);
         if (span) {
             span.textContent = '$' + parseFloat(fee).toFixed(2);

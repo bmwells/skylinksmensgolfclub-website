@@ -720,7 +720,7 @@
         }
 
         // Validate additional players if they have any data
-        for (let i = 2; i <= 4; i++) {
+        for (let i = 2; i <= 2; i++) {
             const nameInput = document.getElementById(`modal-name${i}`);
             const emailInput = document.getElementById(`modal-email${i}`);
             const ghinInput = document.getElementById(`modal-ghin${i}`);
@@ -859,7 +859,7 @@
             let additionalPlayersTotalFee = 0;
             let player2SidePotsAdded = false;
             
-            for (let i = 2; i <= 4; i++) {
+            for (let i = 2; i <= 2; i++) {
                 const playerNameInput = document.getElementById(`modal-name${i}`);
                 const playerEmailInput = document.getElementById(`modal-email${i}`);
                 const playerPhoneInput = document.getElementById(`modal-phone${i}`);
@@ -1110,7 +1110,7 @@
 
     function setupFormInputs() {
         // Setup for all potential form inputs
-        for (let i = 1; i <= 4; i++) {
+        for (let i = 1; i <= 2; i++) {
             const inputId = i === 1 ? 'modal-name' : `modal-name${i}`;
             const nameInput = document.getElementById(inputId);
             

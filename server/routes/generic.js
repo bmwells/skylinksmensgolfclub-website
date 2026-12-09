@@ -25,15 +25,17 @@ router.get('/members/search', async (req, res) => {
             )
             .slice(0, 10);
 
-        // Admins get full records; the public only gets name + GHIN
-        // (no email/phone, so the member list can't be scraped for contact info)
+        // Admins get full records. The public gets the fields the
+        // membership/tournament forms autofill (name, GHIN, email, phone).
         if (isAdminRequest(req)) {
             return res.json(matches);
         }
         res.json(matches.map(m => ({
             firstName: m.firstName,
             lastName: m.lastName,
-            ghin: m.ghin
+            ghin: m.ghin,
+            email: m.email,
+            phoneNum: m.phoneNum
         })));
     } catch (error) {
         console.error('Error searching members:', error);

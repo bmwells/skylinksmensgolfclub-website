@@ -410,7 +410,7 @@ async function renderCart() {
                     }
                     return details;
                 }).join(', ');
-                details.push(`Additional Players: ${playerDetails}`);
+                details.push(`Additional Player: ${playerDetails}`);
             }
             // Add notes if present
             if (item.form.notes) {
@@ -619,8 +619,8 @@ function openTournamentEditModal(item, tournamentData = null) {
                 }
             }
 
-            // Fill additional players
-            for (let i = 0; i < 3; i++) {
+            // Fill additional player (Player 2 only)
+            for (let i = 0; i < 1; i++) {
                 const playerIndex = i + 2;
                 const player = item.form.additionalPlayers ? item.form.additionalPlayers[i] : null;
                 if (player) {
@@ -1000,7 +1000,7 @@ function saveTournamentEditModal() {
         addonsTotal += roulettePrice;
     }
     
-    for (let i = 2; i <= 4; i++) {
+    for (let i = 2; i <= 2; i++) {
         const nameInput = document.getElementById(`modal-name${i}`);
         if (nameInput && nameInput.value) {
             const payCheckbox = document.getElementById(`pay-player${i}`);

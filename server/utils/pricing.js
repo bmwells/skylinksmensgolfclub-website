@@ -10,6 +10,7 @@ const MEMBERSHIP_PRODUCTS = {
 };
 
 const CART_OPTION_PRICE = 9.00;
+const MAX_ADDITIONAL_PLAYERS = 1; // Player 2 only
 const DEFAULT_SIDE_POT_PRICE = 25;
 const DEFAULT_ROULETTE_PRICE = 30;
 
@@ -58,8 +59,10 @@ function priceTournament(item, tournament) {
     if (rouletteEnabled && isChecked(form.roulette)) total += roulettePrice;
     if (tournament.cartOption === true && form.cartOption === 'Cart') total += CART_OPTION_PRICE;
 
+    // Only Player 2 is allowed; extra players (e.g. from an old saved cart)
+    // are dropped so they are neither charged nor registered
     const additionalPlayers = Array.isArray(form.additionalPlayers)
-        ? form.additionalPlayers.slice(0, 3) // players 2-4
+        ? form.additionalPlayers.slice(0, MAX_ADDITIONAL_PLAYERS)
         : [];
 
     additionalPlayers.forEach((player, idx) => {
@@ -71,7 +74,8 @@ function priceTournament(item, tournament) {
     return {
         name: tournament.title || item.name,
         price: Math.round(total * 100) / 100,
-        basePrice
+        basePrice,
+        form: { ...form, additionalPlayers }
     };
 }
 

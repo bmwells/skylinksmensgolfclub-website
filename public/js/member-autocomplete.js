@@ -27,9 +27,9 @@ class MemberAutocomplete {
         const primary = document.getElementById('modal-name');
         if (primary) this.setupAutocomplete(primary, 1);
 
-        // Player 1–4 (tournament only)
+        // Player 1–2 (tournament only)
         if (this.isTournamentModal) {
-            for (let i = 1; i <= 4; i++) {
+            for (let i = 1; i <= 2; i++) {
                 const input = document.getElementById(`modal-name${i}`);
                 if (input) this.setupAutocomplete(input, i);
             }
