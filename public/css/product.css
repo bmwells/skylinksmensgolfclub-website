@@ -514,6 +514,11 @@
     background-color: #f8f9fa;
 }
 
+/* Highlighted with the arrow keys (or mouse hover) */
+.autocomplete-item.active {
+    background-color: #e9ecef;
+}
+
 .autocomplete-item:last-child {
     border-bottom: none;
 }
@@ -846,6 +851,10 @@
         
         .autocomplete-item:hover {
             background-color: #f8f9fa;
+        }
+
+        .autocomplete-item.active {
+            background-color: #e9ecef;
         }
         
         .autocomplete-item .name {

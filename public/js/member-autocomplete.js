@@ -5,6 +5,8 @@ class MemberAutocomplete {
         this.debounceTimers = {};
         this.currentActiveInput = null;
         this.selectedMembers = {}; // Track selected members by input ID
+        this.renderedMembers = {}; // Suggestions currently shown, by input ID
+        this.activeIndex = {};     // Highlighted suggestion (-1 = none), by input ID
         this.isTournamentModal = false;
         this.isMembershipModal = false;
     }
@@ -16,6 +18,8 @@ class MemberAutocomplete {
         this.debounceTimers = {};
         this.currentActiveInput = null;
         this.selectedMembers = {};
+        this.renderedMembers = {};
+        this.activeIndex = {};
 
         // Check modal type
         const modalBackdrop = document.getElementById('member-modal-backdrop');
@@ -369,6 +373,14 @@ class MemberAutocomplete {
             }, 250);
         });
 
+        // init() can run more than once on the same field (e.g. the cart's edit
+        // modal), so replace any earlier key handler instead of stacking them
+        if (input._autocompleteKeydown) {
+            input.removeEventListener('keydown', input._autocompleteKeydown);
+        }
+        input._autocompleteKeydown = (e) => this.handleKeydown(e, inputId, getField);
+        input.addEventListener('keydown', input._autocompleteKeydown);
+
         input.addEventListener('focus', () => {
             this.currentActiveInput = inputId;
             // Clear any member not found error when user focuses
@@ -423,13 +435,17 @@ class MemberAutocomplete {
         if (!container) return;
 
         container.innerHTML = '';
+        this.renderedMembers[inputId] = members;
+        this.activeIndex[inputId] = -1;
 
         if (!members.length) {
             container.innerHTML = `<div class="no-results">No members found. You must select an existing member.</div>`;
         } else {
-            members.forEach(member => {
+            members.forEach((member, index) => {
                 const row = document.createElement('div');
                 row.className = 'autocomplete-item';
+                // Mouse hover and arrow keys share one highlight
+                row.addEventListener('mouseenter', () => this.setActive(inputId, index));
 
                 const nameDiv = document.createElement('div');
                 nameDiv.className = 'name';
@@ -549,6 +565,47 @@ class MemberAutocomplete {
     hide(inputId) {
         const container = this.autocompleteContainers[inputId];
         if (container) container.style.display = 'none';
+        if (this.activeIndex) this.activeIndex[inputId] = -1;
+    }
+
+    // Highlight one suggestion (keyboard or mouse) and keep it scrolled into view
+    setActive(inputId, index) {
+        const container = this.autocompleteContainers[inputId];
+        if (!container) return;
+        const items = container.querySelectorAll('.autocomplete-item');
+        items.forEach((item, i) => item.classList.toggle('active', i === index));
+        this.activeIndex[inputId] = index;
+        if (items[index]) items[index].scrollIntoView({ block: 'nearest' });
+    }
+
+    // Arrow keys move through suggestions, Enter picks one, Escape closes the list
+    handleKeydown(e, inputId, getField) {
+        const container = this.autocompleteContainers[inputId];
+        const members = this.renderedMembers[inputId] || [];
+        const isOpen = container && container.style.display !== 'none' && members.length > 0;
+        if (!isOpen) return;
+
+        const current = this.activeIndex[inputId] ?? -1;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            this.setActive(inputId, (current + 1) % members.length);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            this.setActive(inputId, current <= 0 ? members.length - 1 : current - 1);
+        } else if (e.key === 'Enter') {
+            if (current >= 0 && members[current]) {
+                // Pick the highlighted member instead of submitting the form
+                e.preventDefault();
+                e.stopPropagation();
+                this.select(members[current], inputId, getField);
+            }
+        } else if (e.key === 'Escape') {
+            // Close just the list, not the modal
+            e.preventDefault();
+            e.stopPropagation();
+            this.hide(inputId);
+        }
     }
 
     // Public method to check if Player 1 has a valid member selected
