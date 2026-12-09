@@ -11,6 +11,9 @@ const { connectDB } = require('./db');
 
 const app = express();
 
+// Behind Vercel's proxy: use X-Forwarded-For for req.ip (needed for rate limiting)
+app.set('trust proxy', 1);
+
 // --------------------
 // ENVIRONMENT DETECTION
 // --------------------
@@ -422,60 +425,6 @@ app.get('/api/health', async (req, res) => {
 });
 
 // --------------------
-// DEBUG ENDPOINTS
-// --------------------
-app.get('/api/debug/files', (req, res) => {
-    try {
-        const publicDir = path.join(__dirname, 'public');
-        
-        // Check if membership directories exist
-        const membershipRenewalPath = path.join(publicDir, 'tournament-entry', 'membership-renewal', 'index.html');
-        const newMembershipPath = path.join(publicDir, 'tournament-entry', 'new-membership', 'index.html');
-        const mainEntryPath = path.join(publicDir, 'tournament-entry', 'index.html');
-        
-        const files = {
-            membershipRenewal: {
-                path: 'tournament-entry/membership-renewal/index.html',
-                exists: fs.existsSync(membershipRenewalPath),
-                fullPath: membershipRenewalPath
-            },
-            newMembership: {
-                path: 'tournament-entry/new-membership/index.html',
-                exists: fs.existsSync(newMembershipPath),
-                fullPath: newMembershipPath
-            },
-            mainEntry: {
-                path: 'tournament-entry/index.html',
-                exists: fs.existsSync(mainEntryPath),
-                fullPath: mainEntryPath
-            }
-        };
-        
-        res.json({
-            currentDir: __dirname,
-            publicDir: publicDir,
-            files: files,
-            requestPath: req.path
-        });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// Add debug endpoint for checking environment
-app.get('/api/check-env', (req, res) => {
-    res.json({
-        hasWebhookSecret: !!process.env.STRIPE_WEBHOOK_SECRET,
-        hasStripeKey: !!process.env.STRIPE_SECRET_KEY,
-        webhookSecretLength: process.env.STRIPE_WEBHOOK_SECRET?.length,
-        stripeKeyPrefix: process.env.STRIPE_SECRET_KEY?.substring(0, 8),
-        environment: process.env.NODE_ENV,
-        vercel: process.env.VERCEL,
-        nodeVersion: process.version
-    });
-});
-
-// --------------------
 // HELPER FUNCTION TO SERVE HTML PAGES
 // --------------------
 function servePage(res, pagePath, fallbackPath = null) {
@@ -618,7 +567,7 @@ app.get('/tournament-entry/:tournamentId/', (req, res) => {
     const reservedPaths = ['membership-renewal', 'new-membership', 'checkout'];
     if (reservedPaths.includes(tournamentId)) {
         console.log(`⚠️ WARNING: Reserved path ${tournamentId} hit dynamic route - routing issue!`);
-        return;
+        return servePage(res, `tournament-entry/${tournamentId}/index.html`, 'tournament-entry/index.html');
     }
     
     servePage(res, 'tournament-entry/tournament-page.html');
@@ -638,8 +587,14 @@ app.get('/tournament-entry/*', (req, res) => {
 app.get('*', (req, res, next) => {
     // Check if the request is for a file with an extension
     if (req.path.match(/\.[a-zA-Z0-9]{2,4}$/)) {
-        const filePath = path.join(__dirname, 'public', req.path);
-        
+        const publicDir = path.join(__dirname, 'public');
+        const filePath = path.resolve(publicDir, '.' + req.path);
+
+        // Block path traversal (e.g. /../.env) outside the public folder
+        if (!filePath.startsWith(publicDir + path.sep)) {
+            return next();
+        }
+
         if (fs.existsSync(filePath)) {
             res.sendFile(filePath);
         } else {
@@ -680,8 +635,6 @@ if (isLocal) {
         console.log(`  Tournament Details (example): http://localhost:${PORT}/tournament-entry/tournament123`);
         console.log(`\nAPI: http://localhost:${PORT}/api/health`);
         console.log(`  Join Club API: http://localhost:${PORT}/api/join-the-club`);
-        console.log(`Debug: http://localhost:${PORT}/api/debug/files`);
-        console.log(`Env Check: http://localhost:${PORT}/api/check-env`);
         console.log(`\n📝 Rich Text Support: Enabled`);
         console.log(`  HTML Sanitization: Active (using xss library)`);
         console.log(`  Allowed HTML Tags: p, br, b, i, u, strong, em, font, span, div, blockquote, h1-h6, ul, ol, li, a, img, table, tr, td, th`);

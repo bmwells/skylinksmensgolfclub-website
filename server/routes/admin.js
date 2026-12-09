@@ -2,13 +2,27 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { JWT_SECRET, TOKEN_EXPIRY, requireAdmin } = require('../auth');
+const { rateLimit } = require('../utils/rateLimit');
+
+// 10 login attempts per 15 minutes per IP
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many login attempts. Please try again later.' });
+
+// Constant-time password comparison
+function passwordMatches(input) {
+    const expected = process.env.ADMIN_PW;
+    if (!expected || typeof input !== 'string') return false;
+    const a = crypto.createHash('sha256').update(input).digest();
+    const b = crypto.createHash('sha256').update(expected).digest();
+    return crypto.timingSafeEqual(a, b);
+}
 
 // ADMIN LOGIN WITH JWT
-router.post('/login', (req, res) => {
-    const { password } = req.body;
+router.post('/login', loginLimiter, (req, res) => {
+    const { password } = req.body || {};
 
-    if (password === process.env.ADMIN_PW) {
+    if (passwordMatches(password)) {
         // Create JWT token that expires in 24 hours
         const token = jwt.sign(
             { 

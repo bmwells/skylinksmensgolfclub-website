@@ -1,7 +1,10 @@
 // admin-data.js - Data operations for admin utilities
 
 AdminCommon.load = function() {
-    return fetch(`/api/${this.editorType}`)
+    const token = this.token || localStorage.getItem('adminToken');
+    return fetch(`/api/${this.editorType}`, {
+        headers: token ? { 'Authorization': 'Bearer ' + token } : {}
+    })
         .then(res => {
             if (!res.ok) {
                 throw new Error(`Failed to load ${this.editorType}: ${res.statusText}`);

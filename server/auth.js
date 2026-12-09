@@ -50,8 +50,23 @@ function requireAdmin(req, res, next) {
     }
 }
 
+// Non-blocking check: true if the request carries a valid admin token
+function isAdminRequest(req) {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith('Bearer ')
+        ? authHeader.substring(7)
+        : authHeader;
+    if (!token) return false;
+    try {
+        return !!jwt.verify(token, JWT_SECRET).admin;
+    } catch {
+        return false;
+    }
+}
+
 module.exports = {
     JWT_SECRET,
     TOKEN_EXPIRY,
-    requireAdmin
+    requireAdmin,
+    isAdminRequest
 };

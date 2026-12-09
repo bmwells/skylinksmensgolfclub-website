@@ -2,6 +2,22 @@
 const express = require('express');
 const router = express.Router();
 const nodemailer = require('nodemailer');
+const { rateLimit } = require('../utils/rateLimit');
+
+// Escape user input before putting it into the HTML email
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Strip CR/LF so input can't break email headers like Subject
+function oneLine(value) {
+    return String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+}
 
 // Create reusable transporter object using Gmail
 const createTransporter = () => {
@@ -137,9 +153,18 @@ function isExtremeSpamMessage(message) {
     return false;
 }
 
-router.post('/contact', async (req, res) => {
+// 5 messages per 15 minutes per IP
+const contactLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: 'Too many messages. Please try again later.' });
+
+router.post('/contact', contactLimiter, async (req, res) => {
     try {
-        const { firstName, lastName, email, topic, message } = req.body;
+        const body = req.body || {};
+        // Coerce to strings so non-string payloads can't crash the checks below
+        const firstName = oneLine(body.firstName);
+        const lastName = oneLine(body.lastName);
+        const email = oneLine(body.email);
+        const topic = oneLine(body.topic).slice(0, 100);
+        const message = String(body.message ?? '');
         
         console.log('Contact form submission received:', {
             firstName,
@@ -218,12 +243,12 @@ router.post('/contact', async (req, res) => {
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px;">
                     <h2 style="color: #2a5c3d;">Skylinks Website Contact</h2>
-                    <p><strong>From:</strong> ${firstName} ${lastName}</p>
-                    <p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p>
-                    <p><strong>Topic:</strong> ${topic || 'Not specified'}</p>
+                    <p><strong>From:</strong> ${escapeHtml(firstName)} ${escapeHtml(lastName)}</p>
+                    <p><strong>Email:</strong> <a href="mailto:${escapeHtml(encodeURIComponent(email).replace(/%40/g, '@'))}">${escapeHtml(email)}</a></p>
+                    <p><strong>Topic:</strong> ${escapeHtml(topic || 'Not specified')}</p>
                     <hr style="border: 1px solid #e0e0e0; margin: 20px 0;">
                     <h3 style="color: #2a5c3d;">Message:</h3>
-                    <p style="white-space: pre-wrap; background: #f9f9f9; padding: 15px; border-radius: 5px;">${message}</p>
+                    <p style="white-space: pre-wrap; background: #f9f9f9; padding: 15px; border-radius: 5px;">${escapeHtml(message)}</p>
                     <hr style="border: 1px solid #e0e0e0; margin: 20px 0;">
                     <p style="color: #666; font-size: 12px;">
                         Sent from Skylinks Men's Golf Club website<br>
@@ -248,8 +273,7 @@ router.post('/contact', async (req, res) => {
     } catch (error) {
         console.error('❌ Error sending contact form email:', error);
         res.status(500).json({ 
-            error: 'Failed to send message. Please try again later.',
-            details: error.message 
+            error: 'Failed to send message. Please try again later.'
         });
     }
 });

@@ -3,6 +3,8 @@ const express = require('express');
 const router = express.Router();
 const Stripe = require('stripe');
 const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
+const { connectDB } = require('../../db');
+const { priceCartItems, PricingError } = require('../utils/pricing');
 
 // Helper function to format name as "N. Name"
 function formatShortName(fullName) {
@@ -26,7 +28,7 @@ function formatShortName(fullName) {
 // Create checkout session
 router.post('/create-checkout-session', async (req, res) => {
     try {
-        const { cartItems, customerEmail, customerName } = req.body;
+        const { cartItems: rawCartItems, customerEmail, customerName } = req.body;
         
         // Get DOMAIN from env and ensure it has a protocol
         let DOMAIN = process.env.FRONTEND_DOMAIN;
@@ -54,8 +56,19 @@ router.post('/create-checkout-session', async (req, res) => {
         
         console.log('Final DOMAIN for checkout:', DOMAIN);
         
-        if (!cartItems || cartItems.length === 0) {
+        if (!Array.isArray(rawCartItems) || rawCartItems.length === 0) {
             return res.status(400).json({ error: 'Cart is empty' });
+        }
+
+        // Never trust prices from the browser: recompute from server-side data
+        let cartItems;
+        try {
+            cartItems = await priceCartItems(rawCartItems, await connectDB());
+        } catch (err) {
+            if (err instanceof PricingError) {
+                return res.status(400).json({ error: err.message });
+            }
+            throw err;
         }
 
         // Prepare line items for Stripe

@@ -2,7 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const { readData, writeData } = require('../../db');
-const { requireAdmin } = require('../auth');
+const { requireAdmin, isAdminRequest } = require('../auth');
 const { connectDB } = require('../../db');
 const { 
     parseMembersExcelFile, 
@@ -19,13 +19,22 @@ router.get('/members/search', async (req, res) => {
 
         const members = await readData('members');
 
-        const results = members
+        const matches = members
             .filter(m =>
                 `${m.firstName} ${m.lastName}`.toLowerCase().includes(q)
             )
             .slice(0, 10);
 
-        res.json(results);
+        // Admins get full records; the public only gets name + GHIN
+        // (no email/phone, so the member list can't be scraped for contact info)
+        if (isAdminRequest(req)) {
+            return res.json(matches);
+        }
+        res.json(matches.map(m => ({
+            firstName: m.firstName,
+            lastName: m.lastName,
+            ghin: m.ghin
+        })));
     } catch (error) {
         console.error('Error searching members:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -125,7 +134,12 @@ router.get('/members/export', requireAdmin, async (req, res) => {
     'members',
     'images'
 ].forEach(key => {
-    router.get(`/${key}`, async (req, res) => {
+    // Member list contains contact details: admin only
+    const readGuard = key === 'members'
+        ? requireAdmin
+        : (req, res, next) => next();
+
+    router.get(`/${key}`, readGuard, async (req, res) => {
         try {
             const data = await readData(key);
             

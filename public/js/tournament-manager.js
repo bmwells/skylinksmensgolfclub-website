@@ -917,7 +917,9 @@ function addPlayer(tournamentId, foursomeId, playerNumber) {
 // Search members
 async function searchMembers(query) {
     try {
-        const response = await fetch(`/api/members/search?q=${encodeURIComponent(query)}`);
+        const response = await fetch(`/api/members/search?q=${encodeURIComponent(query)}`, {
+            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('adminToken') }
+        });
         const results = await response.json();
         
         const searchResults = document.getElementById('searchResults');
@@ -1511,7 +1513,9 @@ document.addEventListener('DOMContentLoaded', function() {
 // Search members for edit modal
 async function searchEditMembers(query) {
     try {
-        const response = await fetch(`/api/members/search?q=${encodeURIComponent(query)}`);
+        const response = await fetch(`/api/members/search?q=${encodeURIComponent(query)}`, {
+            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('adminToken') }
+        });
         const results = await response.json();
         
         const searchResults = document.getElementById('editSearchResults');
