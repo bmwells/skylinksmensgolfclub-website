@@ -198,6 +198,7 @@ function render() {
           ${member.ghin ? `<span style="background: #e9ecef; color: #495057;">GHIN: ${member.ghin}</span>` : ''}
           ${member.index ? `<span style="background: #0066cc; color: white;">Index: ${member.index}</span>` : ''}
           ${member.entryNum ? `<span style="background: #28a745; color: white;">Entry #: ${member.entryNum}</span>` : ''}
+          ${member.isBoard === true ? `<span class="board-badge" style="background: #6f42c1; color: white;">Board</span>` : ''}
         </div>
       </div>
       
@@ -235,6 +236,14 @@ function render() {
         <div class="compact-input">
           <label>Entry Number</label>
           <input value="${AdminCommon.escapeHtml(member.entryNum || '')}" oninput="updateEntryNum(${memberIndex}, this.value)" placeholder="123" class="entrynum-input">
+        </div>
+        
+        <div class="compact-input">
+          <label for="board-${memberIndex}">Board Member</label>
+          <label class="board-toggle">
+            <input type="checkbox" id="board-${memberIndex}" ${member.isBoard === true ? 'checked' : ''} onchange="updateBoard(${memberIndex}, this.checked)">
+            <span class="board-toggle-text"></span>
+          </label>
         </div>
       </div>
       
@@ -387,6 +396,28 @@ function updateEntryNum(memberIndex, value) {
   AdminCommon.updateItem(memberIndex, 'entryNum', toIntOrEmpty(value));
 }
 
+function updateBoard(memberIndex, checked) {
+  // Store as a real boolean (true/false) in MongoDB
+  AdminCommon.updateItem(memberIndex, 'isBoard', checked === true);
+
+  // Update the "Board" badge in this row without re-rendering the list
+  const row = document.querySelector(`.compact-row[data-index="${memberIndex}"]`);
+  const badges = row ? row.querySelector('.compact-badges') : null;
+  if (badges) {
+    const existing = badges.querySelector('.board-badge');
+    if (checked && !existing) {
+      const badge = document.createElement('span');
+      badge.className = 'board-badge';
+      badge.style.background = '#6f42c1';
+      badge.style.color = 'white';
+      badge.textContent = 'Board';
+      badges.appendChild(badge);
+    } else if (!checked && existing) {
+      existing.remove();
+    }
+  }
+}
+
 function addMember() {
   AdminCommon.addItem({
     firstName: '',
@@ -395,7 +426,8 @@ function addMember() {
     phoneNum: '',
     ghin: '',
     index: '',
-    entryNum: ''
+    entryNum: '',
+    isBoard: false
   });
   
   // Sort again to maintain current sort order

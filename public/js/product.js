@@ -605,6 +605,23 @@
         modalState.step = 1;
     }
 
+    // Close the modal when clicking outside it (on the dark backdrop).
+    // The press must also start on the backdrop, so dragging a text
+    // selection out of a field doesn't close the modal.
+    let backdropPressStarted = false;
+    document.addEventListener('mousedown', function (e) {
+        backdropPressStarted = !!(e.target && e.target.id === 'member-modal-backdrop');
+    });
+    document.addEventListener('click', function (e) {
+        const backdrop = document.getElementById('member-modal-backdrop');
+        const startedOnBackdrop = backdropPressStarted;
+        backdropPressStarted = false;
+        if (backdrop && e.target === backdrop && startedOnBackdrop &&
+            backdrop.classList.contains('active')) {
+            closeModal();
+        }
+    });
+
     function goToStep2() {
         if (!validateStep1()) return;
         

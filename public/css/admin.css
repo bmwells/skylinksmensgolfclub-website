@@ -1838,3 +1838,73 @@ button {
     padding: 40px;
     color: #666;
 }
+/* ============================================
+   Member Manager: Board Member toggle
+   Box matches the other member fields; purple when checked
+   (same color as the "Board" badge)
+   ============================================ */
+.compact-input label.board-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    margin: 0 0 6px 0;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #555;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.compact-input label.board-toggle:hover {
+    border-color: #6f42c1;
+}
+
+.compact-input .board-toggle input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    flex: none;
+    accent-color: #6f42c1;
+    cursor: pointer;
+}
+
+.compact-input label.board-toggle .board-toggle-text::after {
+    content: 'No';
+}
+
+.compact-input label.board-toggle:has(input:checked) {
+    background: rgba(111, 66, 193, 0.12);
+    border-color: #6f42c1;
+    color: #6f42c1;
+}
+
+.compact-input label.board-toggle:has(input:checked) .board-toggle-text::after {
+    content: 'Yes';
+}
+
+.compact-input label.board-toggle:has(input:focus-visible) {
+    outline: 2px solid #6f42c1;
+    outline-offset: 1px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .compact-input label.board-toggle {
+        background: #333;
+        border-color: #555;
+        color: #bbbbbb;
+    }
+
+    .compact-input label.board-toggle:has(input:checked) {
+        background: rgba(111, 66, 193, 0.28);
+        border-color: #8a63d2;
+        color: #e4d9f7;
+    }
+}

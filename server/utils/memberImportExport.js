@@ -1,6 +1,14 @@
 // server/utils/memberImportExport.js
 const ExcelJS = require('exceljs');
 
+// Board flag from a spreadsheet cell: Yes/True/1/X => true, anything else => false
+function parseBoardValue(value) {
+    if (value === true) return true;
+    if (value === null || value === undefined) return false;
+    const v = String(value).trim().toLowerCase();
+    return ['yes', 'y', 'true', '1', 'x'].includes(v);
+}
+
 /**
  * Parse Excel file data for members
  * @param {Buffer} fileBuffer - Excel file buffer
@@ -38,7 +46,10 @@ async function parseMembersExcelFile(fileBuffer) {
         'Handicap': 'index',
         'Entry Number': 'entryNum',
         'EntryNum': 'entryNum',
-        'Entry #': 'entryNum'
+        'Entry #': 'entryNum',
+        'Board Member': 'isBoard',
+        'Board': 'isBoard',
+        'IsBoard': 'isBoard'
     };
     
     // Create header mapping
@@ -76,6 +87,11 @@ async function parseMembersExcelFile(fileBuffer) {
             if (fieldName) {
                 let value = row.getCell(col + 1).value;
                 
+                if (fieldName === 'isBoard') {
+                    member.isBoard = parseBoardValue(value);
+                    continue;
+                }
+                
                 // Convert to appropriate type
                 if (value !== null && value !== undefined) {
                     if (fieldName === 'ghin' || fieldName === 'entryNum') {
@@ -93,6 +109,9 @@ async function parseMembersExcelFile(fileBuffer) {
                 member[fieldName] = value || '';
             }
         }
+        
+        // Every member has a boolean isBoard (default false)
+        member.isBoard = member.isBoard === true;
         
         // Ensure required fields
         if (member.firstName || member.lastName) {
@@ -138,7 +157,10 @@ function parseMembersCsvTsvFile(fileBuffer, delimiter) {
         'Handicap': 'index',
         'Entry Number': 'entryNum',
         'EntryNum': 'entryNum',
-        'Entry #': 'entryNum'
+        'Entry #': 'entryNum',
+        'Board Member': 'isBoard',
+        'Board': 'isBoard',
+        'IsBoard': 'isBoard'
     };
     
     // Create header mapping
@@ -171,6 +193,11 @@ function parseMembersCsvTsvFile(fileBuffer, delimiter) {
                     value = value.substring(1, value.length - 1);
                 }
                 
+                if (fieldName === 'isBoard') {
+                    member.isBoard = parseBoardValue(value);
+                    return;
+                }
+                
                 // Convert to appropriate type
                 if (value && value !== '') {
                     if (fieldName === 'ghin' || fieldName === 'entryNum') {
@@ -190,6 +217,9 @@ function parseMembersCsvTsvFile(fileBuffer, delimiter) {
                 member[fieldName] = value;
             }
         });
+        
+        // Every member has a boolean isBoard (default false)
+        member.isBoard = member.isBoard === true;
         
         // Ensure required fields
         if (member.firstName || member.lastName) {
@@ -220,7 +250,7 @@ async function createMembersExcelWorkbook(members) {
     const worksheet = workbook.addWorksheet('Members');
     
     // Add headers
-    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'GHIN', 'Index', 'Entry Number'];
+    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'GHIN', 'Index', 'Entry Number', 'Board Member'];
     worksheet.addRow(headers);
     
     // Add data rows
@@ -232,7 +262,8 @@ async function createMembersExcelWorkbook(members) {
             member.phoneNum || '',
             member.ghin || '',
             member.index || '',
-            member.entryNum || ''
+            member.entryNum || '',
+            member.isBoard === true ? 'Yes' : 'No'
         ];
         worksheet.addRow(row);
     });
@@ -268,7 +299,7 @@ function createMembersCsvTsvText(members, delimiter) {
     });
     
     // Add headers
-    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'GHIN', 'Index', 'Entry Number'];
+    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'GHIN', 'Index', 'Entry Number', 'Board Member'];
     let csvData = headers.join(delimiter) + '\n';
     
     // Add data rows
@@ -280,7 +311,8 @@ function createMembersCsvTsvText(members, delimiter) {
             member.phoneNum || '',
             member.ghin || '',
             member.index || '',
-            member.entryNum || ''
+            member.entryNum || '',
+            member.isBoard === true ? 'Yes' : 'No'
         ].map(value => {
             // Escape values that contain delimiter or quotes
             if (typeof value === 'string' && (value.includes(delimiter) || value.includes('"'))) {

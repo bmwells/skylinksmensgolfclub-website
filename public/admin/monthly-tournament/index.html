@@ -100,6 +100,12 @@
           <input type="number" id="tournament-price" placeholder="105" step="0.01" min="0">
         </div>
       </div>
+      <div style="flex: 1;">
+        <div class="input-group">
+          <label>Board Member Price ($)</label>
+          <input type="number" id="tournament-board-discount" placeholder="0" step="1" min="0" title="Entry price (whole dollars) for Player 1 when they are a board member. Leave blank or 0 to use the Tournament Price.">
+        </div>
+      </div>
     </div>
     
     <div class="form-row">
@@ -334,6 +340,7 @@ async function loadTournament(tournamentId) {
         document.getElementById('tournament-image-url').value = tournament.imageUrl || '';
         document.getElementById('tournament-description').value = tournament.description || '';
         document.getElementById('tournament-price').value = tournament.price || '';
+        document.getElementById('tournament-board-discount').value = tournament.boardDiscount ?? '';
         document.getElementById('tournament-roulette').value = tournament.roulette || '';
         document.getElementById('tournament-side-pot').value = tournament.sidePot || '';
         document.getElementById('tournament-cart-option').checked = tournament.cartOption === true;
@@ -456,6 +463,26 @@ function closeCreateTournamentModal() {
     document.getElementById('createTournamentModal').style.display = 'none';
 }
 
+// Close popups when clicking outside them (on the dark overlay). The press
+// must also start on the overlay, so dragging a text selection out of a field
+// doesn't close the popup. Outside click = Cancel.
+(function () {
+    let pressTarget = null;
+    document.addEventListener('mousedown', function (e) {
+        pressTarget = e.target;
+    });
+    document.addEventListener('click', function (e) {
+        const startedOn = pressTarget;
+        pressTarget = null;
+        if (e.target !== startedOn) return;
+        if (e.target.id === 'createTournamentModal') {
+            closeCreateTournamentModal();
+        } else if (e.target.id === 'unsavedChangesModal') {
+            handleUnsavedChanges('cancel');
+        }
+    });
+})();
+
 function validateDateFormat(dateString) {
     // 1. Single day: Jan 10, 2026 or Sept 10, 2026
     // 2. Date range: Aug 16-17, 2025
@@ -532,6 +559,7 @@ async function confirmCreateTournament() {
             imageUrl: "",
             description: "Tee times will be between 8:00am - 10:00am",
             price: 105,
+            boardDiscount: 0,
             format: "Individual Stroke Play",
             active: true,
             activePage: true,
@@ -624,6 +652,15 @@ async function saveTournament() {
         return;
     }
     
+    // Board Member Price (saved as boardDiscount): whole dollars, 0 or more.
+    // Blank or 0 means board members pay the regular Tournament Price.
+    const boardDiscountRaw = document.getElementById('tournament-board-discount').value.trim();
+    const boardDiscount = boardDiscountRaw === '' ? 0 : Number(boardDiscountRaw);
+    if (!Number.isInteger(boardDiscount) || boardDiscount < 0) {
+        alert('Board Member Price must be a whole dollar amount (0 or more)');
+        return;
+    }
+    
     if (!timeRange) {
         alert('Please enter a Time Range');
         return;
@@ -658,6 +695,7 @@ async function saveTournament() {
             description: document.getElementById('tournament-description').value.trim(),
             format: format,
             price: parseFloat(price),
+            boardDiscount: boardDiscount,
             roulette: parseFloat(document.getElementById('tournament-roulette').value) || 30,
             rouletteOption: document.getElementById('tournament-roulette-option').checked, // NEW
             sidePot: parseFloat(document.getElementById('tournament-side-pot').value) || 25,
@@ -850,6 +888,7 @@ function resetForm() {
     document.getElementById('tournament-image-url').value = '';
     document.getElementById('tournament-description').value = '';
     document.getElementById('tournament-price').value = '';
+    document.getElementById('tournament-board-discount').value = '';
     document.getElementById('tournament-roulette').value = '';
     document.getElementById('tournament-side-pot').value = '';
     document.getElementById('tournament-roulette-option').checked = true; 

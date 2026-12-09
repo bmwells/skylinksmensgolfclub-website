@@ -129,6 +129,13 @@ router.post('/create-checkout-session', async (req, res) => {
                     description = playerList.join('. ') + '.';
                 }
                 
+                // Show the board member price on the Stripe line item
+                // e.g. "Board member price $100.00 (Player 1, Player 2)."
+                if (item.boardPriceApplied > 0) {
+                    const who = (item.boardPricePlayers || []).map(n => `Player ${n}`).join(', ');
+                    description = `${description} Board member price $${item.boardPriceApplied.toFixed(2)}${who ? ` (${who})` : ''}.`.trim();
+                }
+                
             } else if (item.type === 'membership') {
                 const form = item.form || {};
                 if (form.name) {
@@ -205,6 +212,11 @@ router.post('/create-checkout-session', async (req, res) => {
                 metadata[`item_${index}_name`] = item.name;
                 metadata[`item_${index}_price`] = item.price.toString();
                 metadata[`item_${index}_basePrice`] = (item.basePrice || 0).toString();
+                if (item.boardPriceApplied > 0) {
+                    metadata[`item_${index}_boardPrice`] = item.boardPriceApplied.toString();
+                    // Which players paid the board price, e.g. "1,2"
+                    metadata[`item_${index}_boardPlayers`] = (item.boardPricePlayers || []).join(',');
+                }
                 metadata[`item_${index}_tournamentId`] = item.tournamentId || '';
                 
                 // Store minimal main player as string
@@ -287,6 +299,7 @@ router.get('/checkout-session/:sessionId', async (req, res) => {
                     name: session.metadata[`item_${i}_name`] || '',
                     price: session.metadata[`item_${i}_price`] || '0',
                     basePrice: session.metadata[`item_${i}_basePrice`] || '0',
+                    boardPrice: session.metadata[`item_${i}_boardPrice`] || '0',
                     tournamentId: session.metadata[`item_${i}_tournamentId`] || ''
                 };
                 

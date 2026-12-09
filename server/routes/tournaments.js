@@ -72,6 +72,13 @@ router.post('/:id', requireAdmin, async (req, res) => {
         // Ensure id field matches URL parameter
         tournamentData.id = tournamentId;
         
+        // Board Member Price (field name boardDiscount) is stored as a
+        // non-negative integer in whole dollars; 0 = no board member price
+        if (tournamentData.boardDiscount !== undefined) {
+            const boardPrice = parseInt(tournamentData.boardDiscount, 10);
+            tournamentData.boardDiscount = Number.isNaN(boardPrice) || boardPrice < 0 ? 0 : boardPrice;
+        }
+        
         // Add timestamps
         const now = new Date();
         tournamentData.updatedAt = now;

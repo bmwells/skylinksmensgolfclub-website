@@ -204,6 +204,10 @@ async function handleCompletedPayment(session) {
                         stripeSessionId: session.id,
                         paymentAmount: parseFloat(metadata[`item_${i}_price`] || '0'),
                         basePrice: parseFloat(metadata[`item_${i}_basePrice`] || '0'),
+                        boardPrice: parseFloat(metadata[`item_${i}_boardPrice`] || '0'), // 0 = regular price
+                        // Player numbers that paid the board price, e.g. [1, 2]
+                        boardPricePlayers: (metadata[`item_${i}_boardPlayers`] || '')
+                            .split(',').map(n => parseInt(n, 10)).filter(n => !Number.isNaN(n)),
                         createdAt: new Date(session.created * 1000),
                         updatedAt: new Date(session.created * 1000),
                         cartOption: mainPlayer.cartOption || '',
@@ -469,7 +473,8 @@ async function handleCompletedPayment(session) {
                         membershipType: metadata[`item_${i}_name`] || 'New Membership',
                         stripeSessionId: session.id,
                         membershipPaid: true,
-                        membershipPaidDate: new Date(session.created * 1000)
+                        membershipPaidDate: new Date(session.created * 1000),
+                        isBoard: false // every member has this flag; admins set it in Member Manager
                     };
                     
                     console.log('Creating new member:', newMember);
