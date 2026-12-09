@@ -287,8 +287,8 @@ async function loadTournamentData(tournamentId) {
             loadingEl.style.display = 'none';
         }
         
-        // Sort the data by startTime before rendering
-        const sortedData = sortRegistrationsByTime(data);
+        // Newest entry at the top, oldest at the bottom
+        const sortedData = sortRegistrationsNewestFirst(data);
         renderTournamentData(tournamentId, sortedData);
         
     } catch (error) {
@@ -318,55 +318,23 @@ function getFoursomeId(foursome) {
     return null;
 }
 
-// Add this helper function to sort registrations by startTime
-function sortRegistrationsByTime(registrations) {
+// Sort registrations newest entry first (by creation time)
+function getEntryTimestamp(entry) {
+    if (entry.createdAt) {
+        const t = new Date(entry.createdAt).getTime();
+        if (!Number.isNaN(t)) return t;
+    }
+    // Fall back to the time embedded in the MongoDB ObjectId
+    const id = entry._id ? String(entry._id) : '';
+    if (/^[0-9a-f]{24}$/i.test(id)) {
+        return parseInt(id.substring(0, 8), 16) * 1000;
+    }
+    return 0;
+}
+
+function sortRegistrationsNewestFirst(registrations) {
     if (!registrations || !Array.isArray(registrations)) return [];
-    
-    return [...registrations].sort((a, b) => {
-        // Helper function to convert time string to sortable value
-        const getTimeValue = (timeStr) => {
-            if (!timeStr) return 999; // No time specified goes last
-            if (timeStr === "Doesn't Matter") return 998;
-            if (timeStr === "Not specified") return 997;
-            
-            try {
-                // Parse time like "6am", "10am", "2pm", "12pm", "12am"
-                const timeMatch = timeStr.toLowerCase().match(/^(\d+)(am|pm)$/);
-                if (timeMatch) {
-                    let hour = parseInt(timeMatch[1]);
-                    const period = timeMatch[2];
-                    
-                    // Convert to 24-hour format for sorting
-                    if (period === 'pm' && hour < 12) {
-                        hour += 12;
-                    }
-                    if (period === 'am' && hour === 12) {
-                        hour = 0; // 12am = 0
-                    }
-                    
-                    return hour;
-                }
-            } catch (error) {
-                console.error('Error parsing time:', timeStr, error);
-            }
-            
-            // If can't parse, sort alphabetically
-            return 996;
-        };
-        
-        const timeA = getTimeValue(a.startTime);
-        const timeB = getTimeValue(b.startTime);
-        
-        // First sort by time
-        if (timeA !== timeB) {
-            return timeA - timeB;
-        }
-        
-        // If same time, sort by creation date
-        const dateA = a.createdAt ? new Date(a.createdAt) : new Date(0);
-        const dateB = b.createdAt ? new Date(b.createdAt) : new Date(0);
-        return dateA - dateB;
-    });
+    return [...registrations].sort((a, b) => getEntryTimestamp(b) - getEntryTimestamp(a));
 }
 
 // Render tournament data with proper display of all fields
@@ -387,7 +355,9 @@ function renderTournamentData(tournamentId, sortedData) {
     let html = '';
     
     sortedData.forEach((foursome, sortedIndex) => {
-        html += renderFoursome(foursome, tournamentId, sortedIndex);
+        // Number by entry order (oldest = 1) so numbers stay the same when new entries arrive
+        const entryNumber = sortedData.length - sortedIndex;
+        html += renderFoursome(foursome, tournamentId, sortedIndex, entryNumber);
     });
     
     container.innerHTML = html;
@@ -416,7 +386,7 @@ function getFoursomePotStatus(foursome) {
 }
 
 // Render a single foursome - USING DATABASE _id
-function renderFoursome(foursome, tournamentId, sortedIndex) {
+function renderFoursome(foursome, tournamentId, sortedIndex, entryNumber) {
     const player1 = foursome.player1 || {};
     const player2 = foursome.player2 || {};
     const player3 = foursome.player3 || {};
@@ -434,13 +404,14 @@ function renderFoursome(foursome, tournamentId, sortedIndex) {
     // Build player name list for title
     const playerNames = [];
     
-    // Add all player names formatted as "R. Aldana"
-    playerNames.push(formatPlayerNameForTitle(player1));
-    playerNames.push(formatPlayerNameForTitle(player2));
-    playerNames.push(formatPlayerNameForTitle(player3));
-    playerNames.push(formatPlayerNameForTitle(player4));
+    // Add filled player names formatted as "R. Aldana" (sign-ups now have
+    // at most 2 players, so empty slots 3-4 are left out of the title)
+    [player1, player2, player3, player4].forEach(p => {
+        if (p && p.name) playerNames.push(formatPlayerNameForTitle(p));
+    });
+    if (playerNames.length === 0) playerNames.push('Empty');
     
-    const title = `Foursome ${sortedIndex + 1} - ${playerNames.join(', ')} - ${startTime}`;
+    const title = `Foursome ${entryNumber || sortedIndex + 1} - ${playerNames.join(', ')} - ${startTime}`;
     
     // Get the foursome ID - always use _id from database
     const foursomeId = getFoursomeId(foursome);

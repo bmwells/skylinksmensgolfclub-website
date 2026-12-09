@@ -135,52 +135,13 @@ router.get('/:id/registrations', requireAdmin, async (req, res) => {
             tournamentId: tournamentId 
         }).toArray();
         
-        // Sort manually by startTime (convert time strings to sortable format)
-        registrations.sort((a, b) => {
-            // Helper function to convert time string to sortable value
-            const getTimeValue = (timeStr) => {
-                if (!timeStr) return 999; // No time specified goes last
-                if (timeStr === "Doesn't Matter") return 998;
-                if (timeStr === "Not specified") return 997;
-                
-                try {
-                    // Parse time like "6am", "10am", "2pm", "12pm", "12am"
-                    const timeMatch = timeStr.toLowerCase().match(/^(\d+)(am|pm)$/);
-                    if (timeMatch) {
-                        let hour = parseInt(timeMatch[1]);
-                        const period = timeMatch[2];
-                        
-                        // Convert to 24-hour format for sorting
-                        if (period === 'pm' && hour < 12) {
-                            hour += 12;
-                        }
-                        if (period === 'am' && hour === 12) {
-                            hour = 0; // 12am = 0
-                        }
-                        
-                        return hour;
-                    }
-                } catch (error) {
-                    console.error('Error parsing time:', timeStr, error);
-                }
-                
-                // If can't parse, sort alphabetically
-                return 996;
-            };
-            
-            const timeA = getTimeValue(a.startTime);
-            const timeB = getTimeValue(b.startTime);
-            
-            // First sort by time
-            if (timeA !== timeB) {
-                return timeA - timeB;
-            }
-            
-            // If same time, sort by creation date
-            const dateA = a.createdAt ? new Date(a.createdAt) : new Date(0);
-            const dateB = b.createdAt ? new Date(b.createdAt) : new Date(0);
-            return dateA - dateB;
-        });
+        // Newest entry first (createdAt, falling back to the ObjectId timestamp)
+        const entryTime = (r) => {
+            const t = r.createdAt ? new Date(r.createdAt).getTime() : NaN;
+            if (!Number.isNaN(t)) return t;
+            return r._id && r._id.getTimestamp ? r._id.getTimestamp().getTime() : 0;
+        };
+        registrations.sort((a, b) => entryTime(b) - entryTime(a));
         
         // Enrich with member data if available
         const enrichedRegistrations = await Promise.all(registrations.map(async (registration) => {

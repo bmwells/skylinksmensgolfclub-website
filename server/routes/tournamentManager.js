@@ -21,57 +21,14 @@ router.get('/:tournamentId', requireAdmin, async (req, res) => {
         // Get all entries for this tournament
         const entries = await collection.find({ tournamentId: tournamentId }).toArray();
         
-        // Sort entries by startTime with custom logic
-        const sortedEntries = entries.sort((a, b) => {
-            const timeA = (a.startTime || '').toString().toLowerCase();
-            const timeB = (b.startTime || '').toString().toLowerCase();
-            
-            // Define patterns for "Doesn't Matter" or similar
-            const doesntMatterPatterns = [
-                "doesn't matter",
-            ];
-            
-            // Check if time contains any "doesn't matter" pattern
-            const isADoesntMatter = doesntMatterPatterns.some(pattern => timeA.includes(pattern));
-            const isBDoesntMatter = doesntMatterPatterns.some(pattern => timeB.includes(pattern));
-            
-            // "Doesn't Matter" goes to the bottom
-            if (isADoesntMatter && !isBDoesntMatter) return 1;
-            if (!isADoesntMatter && isBDoesntMatter) return -1;
-            if (isADoesntMatter && isBDoesntMatter) {
-                // If both are "Doesn't Matter", sort by createdAt or keep original order
-                return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
-            }
-            
-            // Helper function to convert time to sortable value
-            const getTimeValue = (timeStr) => {
-                if (!timeStr || timeStr.trim() === '') return Infinity;
-                
-                const normalized = timeStr.trim().toUpperCase();
-                
-                // Try to parse time in various formats
-                const timeMatch = normalized.match(/(\d+):?(\d+)?\s*([AP]\.?M\.?)?/);
-                if (!timeMatch) return Infinity;
-                
-                let hours = parseInt(timeMatch[1]);
-                const minutes = timeMatch[2] ? parseInt(timeMatch[2]) : 0;
-                const period = timeMatch[3] ? timeMatch[3].replace(/\./g, '') : '';
-                
-                // Convert to 24-hour format for comparison
-                if (period === 'PM' && hours < 12) hours += 12;
-                if (period === 'AM' && hours === 12) hours = 0;
-                
-                return hours * 60 + minutes;
-            };
-            
-            const timeValueA = getTimeValue(timeA);
-            const timeValueB = getTimeValue(timeB);
-            
-            // Sort by time value (ascending - earlier times first)
-            return timeValueA - timeValueB;
-        });
+        // Newest entry first (createdAt, falling back to the ObjectId timestamp)
+        const entryTime = (e) => {
+            const t = e.createdAt ? new Date(e.createdAt).getTime() : NaN;
+            if (!Number.isNaN(t)) return t;
+            return e._id && e._id.getTimestamp ? e._id.getTimestamp().getTime() : 0;
+        };
+        const sortedEntries = entries.sort((a, b) => entryTime(b) - entryTime(a));
         
-        // Enrich with full member data
         const enrichedEntries = await Promise.all(sortedEntries.map(async (entry) => {
             const enrichedEntry = { ...entry };
             

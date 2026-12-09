@@ -242,7 +242,9 @@ async function handleCompletedPayment(session) {
                     if (additionalPlayers && additionalPlayers.length > 0) {
                         console.log(`Processing ${additionalPlayers.length} additional players`);
                         
-                        for (let j = 0; j < Math.min(additionalPlayers.length, 3); j++) {
+                        // Sign-ups allow only one additional player (Player 2); slots 3-4
+                        // stay empty for admins to fill in the Foursome Manager
+                        for (let j = 0; j < Math.min(additionalPlayers.length, 1); j++) {
                             const playerKey = `player${j + 2}`;
                             const player = additionalPlayers[j];
                             
@@ -280,7 +282,7 @@ async function handleCompletedPayment(session) {
                         }
                         
                         // Ensure remaining slots are null
-                        for (let j = additionalPlayers.length; j < 3; j++) {
+                        for (let j = Math.min(additionalPlayers.length, 1); j < 3; j++) {
                             const playerKey = `player${j + 2}`;
                             registration[playerKey] = null;
                             console.log(`➡️ Set ${playerKey} to null (no player data)`);
