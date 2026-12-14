@@ -1,6 +1,12 @@
 // server/utils/tournamentImportExport.js
 const ExcelJS = require('exceljs');
 
+// Header names are matched without spaces, so "Payment Amount" and
+// "PaymentAmount" both work.
+function normalizeHeader(header) {
+    return String(header ?? '').replace(/\s+/g, '');
+}
+
 /**
  * Parse Excel file data
  * @param {Buffer} fileBuffer - Excel file buffer
@@ -14,14 +20,33 @@ async function parseExcelFile(fileBuffer) {
     const rowCount = worksheet.rowCount;
     const foursomes = [];
     
+    // Map header names (ignoring spaces) to column numbers, so files with
+    // either "PaymentAmount" or "Payment Amount" style headers import.
+    const headerIndex = {};
+    worksheet.getRow(1).eachCell((cell, colNumber) => {
+        headerIndex[normalizeHeader(cell.text)] = colNumber;
+    });
+
     // Skip header row (row 1)
     for (let rowNum = 2; rowNum <= rowCount; rowNum++) {
-        const row = worksheet.getRow(rowNum);
-        
+        const sheetRow = worksheet.getRow(rowNum);
+        // Look up a cell by header name. Emails and rich text come back from
+        // ExcelJS as objects, so use the cell's text for anything non-primitive.
+        const row = {
+            getCell(name) {
+                const col = headerIndex[normalizeHeader(name)];
+                if (!col) return undefined;
+                const cell = sheetRow.getCell(col);
+                const v = cell.value;
+                const isPlain = v === null || ['string', 'number', 'boolean'].includes(typeof v);
+                return { value: isPlain ? v : cell.text };
+            }
+        };
+
         // Check if row has any data
         let hasData = false;
-        for (let i = 1; i <= row.cellCount; i++) {
-            if (row.getCell(i).value) {
+        for (let i = 1; i <= sheetRow.cellCount; i++) {
+            if (sheetRow.getCell(i).value) {
                 hasData = true;
                 break;
             }
@@ -34,8 +59,8 @@ async function parseExcelFile(fileBuffer) {
             stripeSessionId: '',
             paymentAmount: parseFloat(row.getCell('PaymentAmount')?.value || 0) || 0,
             basePrice: parseFloat(row.getCell('BasePrice')?.value || 0) || 0,
-            cartOption: row.getCell('CartOption')?.value || '',
-            startTime: row.getCell('StartTime')?.value || '',
+            cartOption: row.getCell('Cart Option')?.value || '',
+            startTime: row.getCell('Start Time')?.value || '',
             customerEmail: row.getCell('CustomerEmail')?.value || '',
             customerName: row.getCell('CustomerName')?.value || '',
             notes: row.getCell('Notes')?.value?.toString() || '', 
@@ -92,7 +117,7 @@ function parseCsvTsvFile(fileBuffer, delimiter) {
     }
     
     // Parse headers
-    const headers = lines[0].split(delimiter).map(h => h.trim());
+    const headers = lines[0].split(delimiter).map(h => normalizeHeader(h.replace(/"/g, '')));
     const foursomes = [];
     
     // Process data rows
@@ -168,54 +193,54 @@ async function createExcelWorkbook(entries) {
     
     // Define the headers 
     const headers = [
-        'FoursomeNumber',
-        'StartTime',
-        'CartOption',
-        'PaymentAmount',
-        'BasePrice',
-        'CreatedAt',
-        'CustomerEmail',
-        'CustomerName',
+        'Foursome Number',
+        'Start Time',
+        'Cart Option',
+        'Payment Amount',
+        'Base Price',
+        'Created At',
+        'Customer Email',
+        'Customer Name',
         'Notes', 
         // Player 1
-        'Player1Name',
-        'Player1Email',
-        'Player1Phone',
-        'Player1GHIN',
-        'Player1EntryNum',
-        'Player1Index',
-        'Player1SidePot',
-        'Player1Roulette',
+        'Player1 Name',
+        'Player1 Email',
+        'Player1 Phone',
+        'Player1 GHIN',
+        'Player1 Entry Num',
+        'Player1 Index',
+        'Player1 Side Pot',
+        'Player1 Roulette',
         'Player1MemberId',
         // Player 2
-        'Player2Name',
-        'Player2Email',
-        'Player2Phone',
-        'Player2GHIN',
-        'Player2EntryNum',
-        'Player2Index',
-        'Player2SidePot',
-        'Player2Roulette',
+        'Player2 Name',
+        'Player2 Email',
+        'Player2 Phone',
+        'Player2 GHIN',
+        'Player2 Entry Num',
+        'Player2 Index',
+        'Player2 Side Pot',
+        'Player2 Roulette',
         'Player2MemberId',
         // Player 3
-        'Player3Name',
-        'Player3Email',
-        'Player3Phone',
-        'Player3GHIN',
-        'Player3EntryNum',
-        'Player3Index',
-        'Player3SidePot',
-        'Player3Roulette',
+        'Player3 Name',
+        'Player3 Email',
+        'Player3 Phone',
+        'Player3 GHIN',
+        'Player3 Entry Num',
+        'Player3 Index',
+        'Player3 Side Pot',
+        'Player3 Roulette',
         'Player3MemberId',
         // Player 4
-        'Player4Name',
-        'Player4Email',
-        'Player4Phone',
-        'Player4GHIN',
-        'Player4EntryNum',
-        'Player4Index',
-        'Player4SidePot',
-        'Player4Roulette',
+        'Player4 Name',
+        'Player4 Email',
+        'Player4 Phone',
+        'Player4 GHIN',
+        'Player4 Entry Num',
+        'Player4 Index',
+        'Player4 Side Pot',
+        'Player4 Roulette',
         'Player4MemberId'
     ];
     
@@ -298,54 +323,54 @@ async function createExcelWorkbook(entries) {
 function createCsvTsvText(entries, delimiter) {
     // Define headers
     const headers = [
-        'FoursomeNumber',
-        'StartTime',
-        'CartOption',
-        'PaymentAmount',
-        'BasePrice',
-        'CreatedAt',
-        'CustomerEmail',
-        'CustomerName',
+        'Foursome Number',
+        'Start Time',
+        'Cart Option',
+        'Payment Amount',
+        'Base Price',
+        'Created At',
+        'Customer Email',
+        'Customer Name',
         'Notes',
         // Player 1
-        'Player1Name',
-        'Player1Email',
-        'Player1Phone',
-        'Player1GHIN',
-        'Player1EntryNum',
-        'Player1Index',
-        'Player1SidePot',
-        'Player1Roulette',
+        'Player1 Name',
+        'Player1 Email',
+        'Player1 Phone',
+        'Player1 GHIN',
+        'Player1 Entry Num',
+        'Player1 Index',
+        'Player1 Side Pot',
+        'Player1 Roulette',
         'Player1MemberId',
         // Player 2
-        'Player2Name',
-        'Player2Email',
-        'Player2Phone',
-        'Player2GHIN',
-        'Player2EntryNum',
-        'Player2Index',
-        'Player2SidePot',
-        'Player2Roulette',
+        'Player2 Name',
+        'Player2 Email',
+        'Player2 Phone',
+        'Player2 GHIN',
+        'Player2 Entry Num',
+        'Player2 Index',
+        'Player2 Side Pot',
+        'Player2 Roulette',
         'Player2MemberId',
         // Player 3
-        'Player3Name',
-        'Player3Email',
-        'Player3Phone',
-        'Player3GHIN',
-        'Player3EntryNum',
-        'Player3Index',
-        'Player3SidePot',
-        'Player3Roulette',
+        'Player3 Name',
+        'Player3 Email',
+        'Player3 Phone',
+        'Player3 GHIN',
+        'Player3 Entry Num',
+        'Player3 Index',
+        'Player3 Side Pot',
+        'Player3 Roulette',
         'Player3MemberId',
         // Player 4
-        'Player4Name',
-        'Player4Email',
-        'Player4Phone',
-        'Player4GHIN',
-        'Player4EntryNum',
-        'Player4Index',
-        'Player4SidePot',
-        'Player4Roulette',
+        'Player4 Name',
+        'Player4 Email',
+        'Player4 Phone',
+        'Player4 GHIN',
+        'Player4 Entry Num',
+        'Player4 Index',
+        'Player4 Side Pot',
+        'Player4 Roulette',
         'Player4MemberId'
     ];
     
