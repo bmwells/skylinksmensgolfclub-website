@@ -25,6 +25,36 @@ function formatShortName(fullName) {
     return `${firstName.charAt(0)}. ${lastName}`;
 }
 
+// Price the cart for display on the cart page, using the same logic as
+// checkout (including the board member price). Each item is priced on its own
+// so one stale item doesn't hide prices for the rest; failed items are null.
+router.post('/cart/price', async (req, res) => {
+    try {
+        const rawCartItems = req.body && req.body.cartItems;
+        if (!Array.isArray(rawCartItems) || rawCartItems.length > 50) {
+            return res.status(400).json({ error: 'Invalid cart' });
+        }
+        const db = await connectDB();
+        const items = await Promise.all(rawCartItems.map(async (raw) => {
+            try {
+                const [priced] = await priceCartItems([raw], db);
+                return {
+                    price: priced.price,
+                    boardPrice: priced.boardPriceApplied || 0,
+                    boardPlayers: priced.boardPricePlayers || []
+                };
+            } catch (err) {
+                if (err instanceof PricingError) return null;
+                throw err;
+            }
+        }));
+        res.json({ items });
+    } catch (error) {
+        console.error('Error pricing cart:', error);
+        res.status(500).json({ error: 'Failed to price cart' });
+    }
+});
+
 // Create checkout session
 router.post('/create-checkout-session', async (req, res) => {
     try {

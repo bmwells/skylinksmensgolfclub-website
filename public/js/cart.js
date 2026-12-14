@@ -307,6 +307,23 @@ function removeCartItem(itemId) {
 /* ============================================================
    Render Cart Page
    ============================================================ */
+// Ask the server for the real prices (same logic as checkout), which include
+// the board member price. Returns [] on any failure so the cart still renders.
+async function fetchServerPrices(cart) {
+    try {
+        const response = await fetch('/api/cart/price', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cartItems: cart })
+        });
+        if (!response.ok) return [];
+        const data = await response.json();
+        return Array.isArray(data.items) ? data.items : [];
+    } catch (error) {
+        return [];
+    }
+}
+
 async function renderCart() {
     if (!document.getElementById("cart-rows")) return; 
 
@@ -321,6 +338,7 @@ async function renderCart() {
     const empty = document.getElementById("cart-empty");
     const summary = document.getElementById("cart-summary");
     const subtotalEl = document.getElementById("cart-subtotal");
+    const serverPrices = cart.length ? await fetchServerPrices(cart) : [];
 
     rows.innerHTML = "";
 
@@ -335,7 +353,9 @@ async function renderCart() {
 
     let subtotal = 0;
 
-    for (const item of cart) {
+    for (const [itemIndex, item] of cart.entries()) {
+        const serverPrice = serverPrices[itemIndex] || null;
+        const boardPrice = serverPrice && serverPrice.boardPrice > 0 ? serverPrice : null;
         const row = document.createElement("div");
         row.className = "cart-row sqs-row";
 
@@ -440,8 +460,22 @@ async function renderCart() {
 
         const price = document.createElement("div");
         price.className = "cart-row-price sqs-cart-price";
-        price.textContent = `$${item.price.toFixed(2)}`;
-        subtotal += item.price;
+        const displayPrice = serverPrice ? serverPrice.price : item.price;
+        if (boardPrice && displayPrice !== item.price) {
+            const regular = document.createElement("s");
+            regular.className = "cart-row-regular-price";
+            regular.textContent = `$${item.price.toFixed(2)}`;
+            price.appendChild(regular);
+            price.appendChild(document.createTextNode(`$${displayPrice.toFixed(2)}`));
+            const who = boardPrice.boardPlayers.map(n => `Player ${n}`).join(' & ');
+            const note = document.createElement("span");
+            note.className = "cart-row-board-note";
+            note.textContent = `Board Member Price $${boardPrice.boardPrice.toFixed(2)} (${who})`;
+            price.appendChild(note);
+        } else {
+            price.textContent = `$${displayPrice.toFixed(2)}`;
+        }
+        subtotal += displayPrice;
 
         const actions = document.createElement("div");
         actions.className = "cart-actions sqs-cart-actions";
@@ -851,11 +885,20 @@ function bindEditModalEvents() {
     if (modal.dataset.bound === 'true') return;
     modal.dataset.bound = 'true';
 
-    // Close modal on backdrop click
+    // Close modal when clicking outside the dialog. The loaded modal HTML has
+    // its own .edit-modal-backdrop inside the wrapper, so both count as outside.
+    // Only close if the press also started outside, so dragging a text
+    // selection out of a field doesn't close the menu.
+    const isOutside = (el) => el === modal || (el && el.classList && el.classList.contains('edit-modal-backdrop'));
+    let pressStartedOutside = false;
+    modal.addEventListener('mousedown', function(e) {
+        pressStartedOutside = isOutside(e.target);
+    });
     modal.addEventListener('click', function(e) {
-        if (e.target === modal) {
+        if (pressStartedOutside && isOutside(e.target)) {
             closeEditModal();
         }
+        pressStartedOutside = false;
     });
 
     // Delegate button clicks

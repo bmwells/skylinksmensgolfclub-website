@@ -583,10 +583,25 @@ body {
     margin-top: 6px; 
 }
 
-.cart-row-price { 
-    text-align: right; 
-    font-weight: 400; 
-    font-size: 1.05rem; 
+.cart-row-price {
+    text-align: right;
+    font-weight: 400;
+    font-size: 1.05rem;
+}
+
+/* Regular price shown crossed out when the board member price applies */
+.cart-row-regular-price {
+    display: block;
+    color: #999;
+    font-size: 0.85em;
+}
+
+.cart-row-board-note {
+    display: block;
+    margin-top: 2px;
+    color: #6f42c1;
+    font-size: 0.75rem;
+    font-weight: 500;
 }
 
 .cart-actions { 
@@ -733,11 +748,6 @@ body {
     }
     
     .cart-sm-label {
-        display: none;
-    }
-    
-    /* Hide the original label in mobile */
-    .cart-row > div:nth-child(3) {
         display: none;
     }
     
