@@ -1,5 +1,6 @@
 // server/utils/memberImportExport.js
 const ExcelJS = require('exceljs');
+const { normalizeBirthdate, formatBirthdate } = require('./birthdate');
 
 // Board flag from a spreadsheet cell: Yes/True/1/X => true, anything else => false
 function parseBoardValue(value) {
@@ -49,7 +50,12 @@ async function parseMembersExcelFile(fileBuffer) {
         'Entry #': 'entryNum',
         'Board Member': 'isBoard',
         'Board': 'isBoard',
-        'IsBoard': 'isBoard'
+        'IsBoard': 'isBoard',
+        'Birthdate': 'birthdate',
+        'Birth Date': 'birthdate',
+        'Birthday': 'birthdate',
+        'Date of Birth': 'birthdate',
+        'DOB': 'birthdate'
     };
     
     // Create header mapping
@@ -92,6 +98,11 @@ async function parseMembersExcelFile(fileBuffer) {
                     continue;
                 }
                 
+                if (fieldName === 'birthdate') {
+                    member.birthdate = normalizeBirthdate(value);
+                    continue;
+                }
+                
                 // Convert to appropriate type
                 if (value !== null && value !== undefined) {
                     if (fieldName === 'ghin' || fieldName === 'entryNum') {
@@ -112,6 +123,8 @@ async function parseMembersExcelFile(fileBuffer) {
         
         // Every member has a boolean isBoard (default false)
         member.isBoard = member.isBoard === true;
+        // ...and a birthdate ("YYYY-MM-DD", or null when unknown)
+        if (!member.birthdate) member.birthdate = null;
         
         // Ensure required fields
         if (member.firstName || member.lastName) {
@@ -160,7 +173,12 @@ function parseMembersCsvTsvFile(fileBuffer, delimiter) {
         'Entry #': 'entryNum',
         'Board Member': 'isBoard',
         'Board': 'isBoard',
-        'IsBoard': 'isBoard'
+        'IsBoard': 'isBoard',
+        'Birthdate': 'birthdate',
+        'Birth Date': 'birthdate',
+        'Birthday': 'birthdate',
+        'Date of Birth': 'birthdate',
+        'DOB': 'birthdate'
     };
     
     // Create header mapping
@@ -198,6 +216,11 @@ function parseMembersCsvTsvFile(fileBuffer, delimiter) {
                     return;
                 }
                 
+                if (fieldName === 'birthdate') {
+                    member.birthdate = normalizeBirthdate(value);
+                    return;
+                }
+                
                 // Convert to appropriate type
                 if (value && value !== '') {
                     if (fieldName === 'ghin' || fieldName === 'entryNum') {
@@ -220,6 +243,8 @@ function parseMembersCsvTsvFile(fileBuffer, delimiter) {
         
         // Every member has a boolean isBoard (default false)
         member.isBoard = member.isBoard === true;
+        // ...and a birthdate ("YYYY-MM-DD", or null when unknown)
+        if (!member.birthdate) member.birthdate = null;
         
         // Ensure required fields
         if (member.firstName || member.lastName) {
@@ -250,7 +275,7 @@ async function createMembersExcelWorkbook(members) {
     const worksheet = workbook.addWorksheet('Members');
     
     // Add headers
-    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'GHIN', 'Index', 'Entry Number', 'Board Member'];
+    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Birthdate', 'GHIN', 'Index', 'Entry Number', 'Board Member'];
     worksheet.addRow(headers);
     
     // Add data rows
@@ -260,6 +285,7 @@ async function createMembersExcelWorkbook(members) {
             member.lastName || '',
             member.email || '',
             member.phoneNum || '',
+            formatBirthdate(member.birthdate), // MM/DD/YYYY, blank if unknown
             member.ghin || '',
             member.index || '',
             member.entryNum || '',
@@ -299,7 +325,7 @@ function createMembersCsvTsvText(members, delimiter) {
     });
     
     // Add headers
-    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'GHIN', 'Index', 'Entry Number', 'Board Member'];
+    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Birthdate', 'GHIN', 'Index', 'Entry Number', 'Board Member'];
     let csvData = headers.join(delimiter) + '\n';
     
     // Add data rows
@@ -309,6 +335,7 @@ function createMembersCsvTsvText(members, delimiter) {
             member.lastName || '',
             member.email || '',
             member.phoneNum || '',
+            formatBirthdate(member.birthdate), // MM/DD/YYYY, blank if unknown
             member.ghin || '',
             member.index || '',
             member.entryNum || '',

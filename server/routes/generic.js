@@ -3,6 +3,8 @@ const express = require('express');
 const router = express.Router();
 const { readData, writeData } = require('../../db');
 const { requireAdmin, isAdminRequest } = require('../auth');
+const { rateLimit } = require('../utils/rateLimit');
+const { allowedTeesForPlayer } = require('../utils/tee');
 const { connectDB } = require('../../db');
 const { 
     parseMembersExcelFile, 
@@ -39,6 +41,21 @@ router.get('/members/search', async (req, res) => {
         })));
     } catch (error) {
         console.error('Error searching members:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// TEE OPTIONS FOR A TOURNAMENT SIGN-UP
+// Returns only which tees Player 1 may choose (never the birthdate itself).
+// Rate limited so it can't be used to sweep through members' age groups.
+const teeLookupLimiter = rateLimit({ windowMs: 60 * 1000, max: 30 });
+router.post('/members/allowed-tees', teeLookupLimiter, async (req, res) => {
+    try {
+        const { name, email, ghin } = req.body || {};
+        const tees = await allowedTeesForPlayer(await connectDB(), { name, email, ghin });
+        res.json({ tees });
+    } catch (error) {
+        console.error('Error looking up allowed tees:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

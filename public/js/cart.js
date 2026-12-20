@@ -307,6 +307,71 @@ function removeCartItem(itemId) {
 /* ============================================================
    Render Cart Page
    ============================================================ */
+// Tee for a tournament sign-up: "Blue" (default), "White" (60+) or "Red" (70+)
+const TEE_VALUES = ['Blue', 'White', 'Red'];
+function normalizeTeeValue(value) {
+    return TEE_VALUES.includes(value) ? value : 'Blue';
+}
+// Select a tee; if it isn't one of the options offered, fall back to Blue
+function setTeeSelect(value) {
+    const teeSelect = document.getElementById("tee-select");
+    if (!teeSelect) return;
+    teeSelect.value = normalizeTeeValue(value);
+    if (teeSelect.value !== normalizeTeeValue(value)) teeSelect.value = 'Blue';
+}
+
+const TEE_LABELS = { Blue: 'Blue Tee', White: 'White Tee (60+)', Red: 'Red Tee (70+)' };
+
+// Ask the server which tees Player 1 may choose (by age; all three if the
+// birthdate isn't known). If the lookup fails, offer all three: checkout
+// checks again on the server.
+async function fetchAllowedTees(player) {
+    try {
+        const response = await fetch('/api/members/allowed-tees', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: (player && player.name) || '',
+                email: (player && player.email) || '',
+                ghin: (player && player.ghin) || ''
+            })
+        });
+        if (!response.ok) return [...TEE_VALUES];
+        const data = await response.json();
+        const tees = Array.isArray(data.tees) ? TEE_VALUES.filter(t => data.tees.includes(t)) : [];
+        return tees.length ? tees : [...TEE_VALUES];
+    } catch (error) {
+        return [...TEE_VALUES];
+    }
+}
+
+// Rebuild the Select Tee list with only the allowed tees. Keeps the current
+// choice if it's still allowed, otherwise Blue. Returns the allowed tees.
+async function refreshTeeOptions(player) {
+    const teeSelect = document.getElementById("tee-select");
+    if (!teeSelect) return [...TEE_VALUES];
+    const tees = await fetchAllowedTees(player);
+    const current = teeSelect.value;
+    teeSelect.innerHTML = '';
+    tees.forEach(tee => {
+        const option = document.createElement('option');
+        option.value = tee;
+        option.textContent = TEE_LABELS[tee];
+        teeSelect.appendChild(option);
+    });
+    teeSelect.value = tees.includes(current) ? current : 'Blue';
+    return tees;
+}
+window.refreshTeeOptions = refreshTeeOptions;
+
+function editModalPlayer1() {
+    return {
+        name: document.getElementById("modal-name")?.value.trim() || '',
+        email: document.getElementById("modal-email")?.value.trim() || '',
+        ghin: document.getElementById("modal-ghin")?.value.trim() || ''
+    };
+}
+
 // Ask the server for the real prices (same logic as checkout), which include
 // the board member price. Returns [] on any failure so the cart still renders.
 async function fetchServerPrices(cart) {
@@ -402,6 +467,7 @@ async function renderCart() {
         if (item.type === 'tournament') {
             let details = [];
             if (item.form.name) details.push(`Player: ${item.form.name}`);
+            details.push(`Tee: ${normalizeTeeValue(item.form.tee)}`);
             if (item.form.startingTime) details.push(`Starting Time: ${item.form.startingTime}`);
             if (item.form.cartOption) {
                 details.push(`Cart Option: ${item.form.cartOption}`);
@@ -444,6 +510,9 @@ async function renderCart() {
             let details = [];
             if (item.form.name) details.push(`Name: ${item.form.name}`);
             if (item.form.email) details.push(`Email: ${item.form.email}`);
+            if (item.form.birthdate && window.BirthdateFields) {
+                details.push(`Birthdate: ${window.BirthdateFields.format(item.form.birthdate)}`);
+            }
             if (item.productId !== 'new-membership' && item.form.ghin) {
                 details.push(`GHIN: ${item.form.ghin}`);
             }
@@ -614,6 +683,15 @@ function openTournamentEditModal(item, tournamentData = null) {
             document.getElementById("side-pots").checked = item.form.sidePots || false;
             document.getElementById("roulette").checked = item.form.roulette || false;
             
+            // Set tee (items added before tees existed get the default, Blue)
+            setTeeSelect(item.form.tee);
+            refreshTeeOptions({ name: item.form.name, email: item.form.email, ghin: item.form.ghin })
+                .then(() => setTeeSelect(item.form.tee));
+            ["modal-name", "modal-email", "modal-ghin"].forEach(id => {
+                const input = document.getElementById(id);
+                if (input) input.addEventListener('change', () => refreshTeeOptions(editModalPlayer1()));
+            });
+            
             // Set starting time - using a simpler approach
             const startingTimeSelect = document.getElementById("starting-time");
             if (startingTimeSelect && item.form.startingTime) {
@@ -692,6 +770,7 @@ function openTournamentEditModal(item, tournamentData = null) {
 
             // Double-check starting time after a delay (in case the dropdown was re-rendered)
             setTimeout(() => {
+                setTeeSelect(item.form.tee);
                 const startingTimeSelect = document.getElementById("starting-time");
                 if (startingTimeSelect && item.form.startingTime) {
                     console.log('Double-check starting time, current value:', startingTimeSelect.value);
@@ -769,6 +848,20 @@ function openMembershipEditModal(item) {
             const ghinInput = document.getElementById("modal-ghin");
             if (ghinInput && item.form.ghin) {
                 ghinInput.value = item.form.ghin;
+            }
+            
+            // Birthdate (new memberships only)
+            const birthdateRow = document.getElementById("birthdate-row");
+            const birthMonth = document.getElementById("modal-birth-month");
+            const birthDay = document.getElementById("modal-birth-day");
+            const birthYear = document.getElementById("modal-birth-year");
+            if (membershipType === 'new-membership' && birthdateRow && birthMonth && window.BirthdateFields) {
+                birthdateRow.style.display = '';
+                window.BirthdateFields.setup(birthMonth, birthDay, birthYear, () => {
+                    const errorEl = document.getElementById("birthdate-error");
+                    if (errorEl) errorEl.style.display = 'none';
+                });
+                window.BirthdateFields.set(birthMonth, birthDay, birthYear, item.form.birthdate);
             }
             
             setTimeout(() => {
@@ -977,7 +1070,21 @@ function saveEditModal() {
         console.log('Saving edit for item:', item);
 
         if (item.type === 'tournament') {
-            saveTournamentEditModal();
+            const chosenTee = document.getElementById("tee-select")?.value || 'Blue';
+            refreshTeeOptions(editModalPlayer1()).then(tees => {
+                if (!tees.includes(chosenTee)) {
+                    const rule = chosenTee === 'Red' ? 'players 70 and older' : 'players 60 and older';
+                    alert(`${chosenTee} Tee is only available to ${rule}. Please choose another tee.`);
+                    isSaving = false;
+                    saveButtons.forEach(btn => btn.disabled = false);
+                    return;
+                }
+                saveTournamentEditModal();
+            }).catch(error => {
+                console.error('Error saving edit:', error);
+                isSaving = false;
+                saveButtons.forEach(btn => btn.disabled = false);
+            });
         } else {
             saveMembershipEditModal();
         }
@@ -1010,7 +1117,8 @@ function saveTournamentEditModal() {
         ghin: document.getElementById("modal-ghin").value,
         sidePots: document.getElementById("side-pots").checked,
         roulette: document.getElementById("roulette").checked,
-        startingTime: document.getElementById("starting-time").value
+        startingTime: document.getElementById("starting-time").value,
+        tee: normalizeTeeValue(document.getElementById("tee-select")?.value)
     };
     
     let cartOptionAddedPrice = 0;
@@ -1113,11 +1221,39 @@ function saveMembershipEditModal() {
         (membershipBadge.textContent === 'New Membership' ? 'new-membership' : 'membership-renewal') : 
         'membership-renewal';
     
+    // Start from the existing form so fields this menu doesn't show
+    // (hasGhin, etc.) are kept
+    const existingItem = loadCart().find(i => i.id === editingItemId);
     const updatedForm = {
+        ...(existingItem && existingItem.form ? existingItem.form : {}),
         name: document.getElementById("modal-name").value,
         email: document.getElementById("modal-email").value,
         phone: document.getElementById("modal-phone").value,
     };
+    // The name may have been edited, so first/last come from the full name
+    delete updatedForm.firstName;
+    delete updatedForm.lastName;
+    
+    if (membershipType === 'new-membership') {
+        const birthMonth = document.getElementById("modal-birth-month");
+        const birthDay = document.getElementById("modal-birth-day");
+        const birthYear = document.getElementById("modal-birth-year");
+        if (birthMonth && window.BirthdateFields) {
+            const birthdate = window.BirthdateFields.read(birthMonth, birthDay, birthYear);
+            if (birthdate.error) {
+                const errorEl = document.getElementById("birthdate-error");
+                if (errorEl) {
+                    errorEl.textContent = birthdate.error;
+                    errorEl.style.display = 'block';
+                }
+                birthMonth.focus();
+                isSaving = false;
+                document.querySelectorAll('#modal-save, #modal-save-top').forEach(btn => btn.disabled = false);
+                return;
+            }
+            updatedForm.birthdate = birthdate.value;
+        }
+    }
     
     if (membershipType === 'membership-renewal' && ghinInput) {
         if (!ghinInput.value.trim()) {

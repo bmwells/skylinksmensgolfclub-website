@@ -132,6 +132,17 @@
             <h4>Foursome Details</h4>
             
             <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 500;">Tee:</label>
+                <select id="editTee" style="width: 100%; padding: 8px 12px; border: 1px solid #dee2e6; border-radius: 4px;">
+                    <!-- Shown only for entries made before tees existed -->
+                    <option value="" disabled>Not specified</option>
+                    <option value="Blue">Blue Tee</option>
+                    <option value="White">White Tee (60+)</option>
+                    <option value="Red">Red Tee (70+)</option>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; font-weight: 500;">Start Time:</label>
                 <select id="editStartTime" style="width: 100%; padding: 8px 12px; border: 1px solid #dee2e6; border-radius: 4px;">
                     <option value="" disabled selected>Select a time...</option>

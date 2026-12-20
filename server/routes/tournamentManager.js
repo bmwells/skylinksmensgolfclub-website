@@ -4,6 +4,7 @@ const router = express.Router();
 const { ObjectId } = require('mongodb');
 const { connectDB } = require('../../db');
 const { requireAdmin } = require('../auth');
+const { normalizeTee } = require('../utils/tee');
 const { 
     parseExcelFile, 
     parseCsvTsvFile, 
@@ -86,7 +87,7 @@ router.get('/:tournamentId', requireAdmin, async (req, res) => {
 router.put('/foursome/:tournamentId/:entryId', requireAdmin, async (req, res) => {
     try {
         const { tournamentId, entryId } = req.params;
-        const { player1, startTime, cartOption, sidePot, roulette, notes } = req.body;
+        const { player1, startTime, tee, cartOption, sidePot, roulette, notes } = req.body;
         
         const db = await connectDB();
         const collection = db.collection('tournament-registrations');
@@ -156,6 +157,7 @@ router.put('/foursome/:tournamentId/:entryId', requireAdmin, async (req, res) =>
         
         // Update other fields
         if (startTime !== undefined) updateData.startTime = startTime;
+        if (tee !== undefined) updateData.tee = normalizeTee(tee);
         if (cartOption !== undefined) updateData.cartOption = cartOption;
         if (sidePot !== undefined) updateData.sidePot = sidePot;
         if (roulette !== undefined) updateData.roulette = roulette;
@@ -324,6 +326,7 @@ router.post('/:tournamentId', requireAdmin, async (req, res) => {
             player4: null,
             cartOption: '',
             startTime: 'Doesn\'t Matter',
+            tee: 'Blue',
             sidePot: false,
             roulette: false,
             notes: '' // Ensure notes field exists

@@ -1,5 +1,6 @@
 // server/routes/tournaments.js
 const express = require('express');
+const { normalizeTee } = require('../utils/tee');
 const router = express.Router();
 const { ObjectId } = require('mongodb');
 const { connectDB } = require('../../db');
@@ -234,6 +235,7 @@ router.post('/:id/registrations', requireAdmin, async (req, res) => {
             player4: null,
             cartOption: '',
             startTime: 'Doesn\'t Matter',
+            tee: 'Blue',
             sidePot: false,
             roulette: false
         };
@@ -331,6 +333,10 @@ router.put('/:id/registrations/:registrationId', requireAdmin, async (req, res) 
         
         if (updateData.cartOption !== undefined) {
             updateData.cartOption = updateData.cartOption.trim();
+        }
+        
+        if (updateData.tee !== undefined) {
+            updateData.tee = normalizeTee(updateData.tee);
         }
         
         console.log('Update data to MongoDB:', updateData);

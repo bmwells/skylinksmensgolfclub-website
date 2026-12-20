@@ -2,6 +2,8 @@
 const { connectDB } = require('../db');
 const { ObjectId, Int32 } = require('mongodb');
 const nodemailer = require('nodemailer');
+const { normalizeBirthdate, formatBirthdate } = require('./utils/birthdate');
+const { normalizeTee } = require('./utils/tee');
 
 // Create reusable transporter object using Gmail
 const createTransporter = () => {
@@ -50,6 +52,10 @@ async function sendAdminMembershipNotification(memberData, session) {
                                 <tr>
                                     <td style="padding: 10px 0; color: #666;"><strong>Phone:</strong></td>
                                     <td style="padding: 10px 0;">${memberData.phoneNum || 'Not provided'}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 10px 0; color: #666;"><strong>Birthdate:</strong></td>
+                                    <td style="padding: 10px 0;">${formatBirthdate(memberData.birthdate) || 'Not provided'}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 10px 0; color: #666;"><strong>GHIN Number:</strong></td>
@@ -212,6 +218,7 @@ async function handleCompletedPayment(session) {
                         updatedAt: new Date(session.created * 1000),
                         cartOption: mainPlayer.cartOption || '',
                         startTime: mainPlayer.startingTime || 'Doesn\'t Matter',
+                        tee: normalizeTee(mainPlayer.tee), // "Blue" | "White" | "Red"
                         customerEmail: session.customer_email || metadata.customerEmail || '',
                         customerName: metadata.customerName || '',
                         player1: null,
@@ -367,6 +374,7 @@ async function handleCompletedPayment(session) {
                     const email = memberData.email || '';
                     const phone = memberData.phone || '';
                     const ghin = memberData.ghin || '';
+                    const birthdate = normalizeBirthdate(memberData.birthdate);
                     
                     if (!fullName || !email) {
                         console.error('ERROR: Missing required member data (name or email)');
@@ -409,6 +417,11 @@ async function handleCompletedPayment(session) {
                         
                         if (phone && phone !== existingMember.phoneNum) {
                             updates.phoneNum = phone;
+                            needsUpdate = true;
+                        }
+                        
+                        if (birthdate && !existingMember.birthdate) {
+                            updates.birthdate = birthdate;
                             needsUpdate = true;
                         }
                         
@@ -467,6 +480,7 @@ async function handleCompletedPayment(session) {
                         ghin: (ghinNum !== null && !Number.isNaN(ghinNum)) ? new Int32(ghinNum) : null,
                         entryNum: new Int32(Number(nextEntryNum)),
                         phoneNum: phone || '',
+                        birthdate: birthdate, // "YYYY-MM-DD" or null
                         index: '', // Empty index for new members
                         createdAt: new Date(session.created * 1000),
                         updatedAt: new Date(session.created * 1000),

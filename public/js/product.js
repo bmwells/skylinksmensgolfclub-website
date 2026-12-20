@@ -622,9 +622,30 @@
         }
     });
 
-    function goToStep2() {
+    let loadingTees = false;
+
+    async function goToStep2() {
+        if (loadingTees) return; // ignore extra clicks while the tee lookup runs
         if (!validateStep1()) return;
-        
+
+        // Offer only the tees Player 1's age allows (under 60: Blue;
+        // 60-69: Blue and White; 70+ or no birthdate saved: all three)
+        if (modalState.isTournament && typeof window.refreshTeeOptions === 'function') {
+            const nextButton = document.getElementById('member-modal-next');
+            loadingTees = true;
+            if (nextButton) nextButton.disabled = true;
+            try {
+                await window.refreshTeeOptions({
+                    name: document.getElementById('modal-name')?.value.trim(),
+                    email: document.getElementById('modal-email')?.value.trim(),
+                    ghin: document.getElementById('modal-ghin')?.value.trim()
+                });
+            } finally {
+                loadingTees = false;
+                if (nextButton) nextButton.disabled = false;
+            }
+        }
+
         modalState.step = 2;
         const step1 = document.getElementById('step1-content');
         const step2 = document.getElementById('step2-content');
@@ -834,7 +855,11 @@
             }
             
             formData.startingTime = startingTimeSelect ? startingTimeSelect.value : '';
-            
+
+            // Tee for this sign-up: Blue (default), White (60+) or Red (70+)
+            const teeSelect = document.getElementById('tee-select');
+            formData.tee = teeSelect && teeSelect.value ? teeSelect.value : 'Blue';
+
             // Add cart option if enabled
             let cartOptionAddedPrice = 0;
             if (tournamentData && tournamentData.cartOption === true && cartOptionSelect) {

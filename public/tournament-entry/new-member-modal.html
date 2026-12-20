@@ -88,6 +88,40 @@
                 </div>
             </div>
             
+            <!-- Birthdate: month / day / year -->
+            <div class="row birthdate-row">
+                <div class="col">
+                    <label for="new-modal-birth-month">Birthdate *</label>
+                    <div class="birthdate-inputs">
+                        <select id="new-modal-birth-month" aria-label="Birth month" required>
+                            <option value="">Month</option>
+                            <option value="1">January</option>
+                            <option value="2">February</option>
+                            <option value="3">March</option>
+                            <option value="4">April</option>
+                            <option value="5">May</option>
+                            <option value="6">June</option>
+                            <option value="7">July</option>
+                            <option value="8">August</option>
+                            <option value="9">September</option>
+                            <option value="10">October</option>
+                            <option value="11">November</option>
+                            <option value="12">December</option>
+                        </select>
+                        <select id="new-modal-birth-day" aria-label="Birth day" required>
+                            <option value="">Day</option>
+                        </select>
+                        <input id="new-modal-birth-year" aria-label="Birth year" placeholder="Year"
+                               inputmode="numeric" maxlength="4" required />
+                    </div>
+                    <div class="field-error" id="new-birthdate-error" style="display: none;">
+                        <span style="color: #dc3545; font-size: 0.85rem;">
+                            Birthdate is required
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <!-- GHIN field - shown only if Yes selected -->
             <div class="row" id="new-ghin-row" style="display: none;">
                 <div class="col">
@@ -136,5 +170,17 @@
     
     .modal-step {
         transition: opacity 0.3s ease;
+    }
+
+    .birthdate-inputs {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1.2fr;
+        gap: 10px;
+    }
+
+    .birthdate-inputs select,
+    .birthdate-inputs input {
+        width: 100%;
+        min-width: 0;
     }
 </style>

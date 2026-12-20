@@ -1908,3 +1908,21 @@ button {
         color: #e4d9f7;
     }
 }
+
+/* Member Manager birthdate: same height as the other row inputs */
+.compact-input input.birthdate-input {
+    height: 31px;
+    box-sizing: border-box;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+    .compact-input input.birthdate-input {
+        color-scheme: dark; /* light calendar icon on the dark input */
+    }
+
+    .compact-input input.birthdate-input::-webkit-calendar-picker-indicator {
+        filter: invert(1);
+    }
+}

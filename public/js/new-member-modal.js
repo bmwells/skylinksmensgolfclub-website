@@ -229,6 +229,15 @@
         }
         hideFieldError('new-phone-error');
         
+        // Validate birthdate
+        const birthdate = readBirthdate();
+        if (birthdate.error) {
+            showFieldError('new-birthdate-error', birthdate.error);
+            document.getElementById('new-modal-birth-month')?.focus();
+            return false;
+        }
+        hideFieldError('new-birthdate-error');
+        
         // Validate GHIN if they have one
         if (modalState.hasGhin === 'yes') {
             const ghinInput = document.getElementById('new-modal-ghin');
@@ -247,6 +256,17 @@
         }
         
         return true;
+    }
+
+    // Birthdate inputs (Month / Day / Year). Returns { value, error, empty }.
+    function readBirthdate() {
+        const month = document.getElementById('new-modal-birth-month');
+        const day = document.getElementById('new-modal-birth-day');
+        const year = document.getElementById('new-modal-birth-year');
+        if (!month || !day || !year || !window.BirthdateFields) {
+            return { value: null, error: 'Birthdate is required', empty: true };
+        }
+        return window.BirthdateFields.read(month, day, year);
     }
 
     function showFieldError(errorId, message) {
@@ -334,6 +354,7 @@
             name: formattedName,
             email: emailInput ? emailInput.value.trim() : '',
             phone: phoneInput ? phoneInput.value.trim() : '',
+            birthdate: readBirthdate().value,
             hasGhin: modalState.hasGhin
         };
         
@@ -600,6 +621,23 @@
             newPhone.addEventListener('blur', validateStep2Inputs);
         }
         
+        // Birthdate (Month / Day / Year)
+        const birthMonth = document.getElementById('new-modal-birth-month');
+        const birthDay = document.getElementById('new-modal-birth-day');
+        const birthYear = document.getElementById('new-modal-birth-year');
+        if (birthMonth && birthDay && birthYear && window.BirthdateFields) {
+            window.BirthdateFields.setup(birthMonth, birthDay, birthYear, function () {
+                const result = readBirthdate();
+                const allEntered = birthMonth.value && birthDay.value && birthYear.value.length === 4;
+                if (allEntered && result.error) {
+                    showFieldError('new-birthdate-error', result.error);
+                } else {
+                    hideFieldError('new-birthdate-error');
+                }
+                validateStep2Inputs();
+            });
+        }
+        
         // GHIN validation
         const ghinInput = document.getElementById('new-modal-ghin');
         if (ghinInput) {
@@ -659,6 +697,14 @@
         const phone = document.getElementById('new-modal-phone')?.value.trim();
         const phoneDigits = phone ? phone.replace(/\D/g, '') : '';
         if (!phone || phoneDigits.length < 10) {
+            saveButton.disabled = true;
+            saveButton.style.opacity = '0.6';
+            saveButton.style.cursor = 'not-allowed';
+            return;
+        }
+        
+        // Check birthdate
+        if (readBirthdate().error) {
             saveButton.disabled = true;
             saveButton.style.opacity = '0.6';
             saveButton.style.cursor = 'not-allowed';

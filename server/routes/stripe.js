@@ -5,6 +5,8 @@ const Stripe = require('stripe');
 const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
 const { connectDB } = require('../../db');
 const { priceCartItems, PricingError } = require('../utils/pricing');
+const { normalizeBirthdate, birthdateError } = require('../utils/birthdate');
+const { normalizeTee, allowedTeesForPlayer, teeNotAllowedMessage } = require('../utils/tee');
 
 // Helper function to format name as "N. Name"
 function formatShortName(fullName) {
@@ -101,6 +103,34 @@ router.post('/create-checkout-session', async (req, res) => {
             throw err;
         }
 
+        // New memberships need a valid birthdate (carts made before the
+        // birthdate field existed are sent back to the cart to add one)
+        for (const item of cartItems) {
+            if (item.type !== 'membership' || item.name !== 'New Membership') continue;
+            const form = item.form || {};
+            const who = form.name ? ` for ${form.name}` : '';
+            const problem = form.birthdate ? birthdateError(form.birthdate) : 'Birthdate is required';
+            if (problem) {
+                return res.status(400).json({
+                    error: `${problem}${who}. Use Edit Details on the New Membership in your cart to fix it.`
+                });
+            }
+        }
+
+        // Tee must suit Player 1's age (under 60: Blue; 60-69: Blue/White;
+        // 70+ or birthdate unknown: any tee)
+        for (const item of cartItems) {
+            if (item.type !== 'tournament') continue;
+            const form = item.form || {};
+            const tee = normalizeTee(form.tee);
+            const allowed = await allowedTeesForPlayer(await connectDB(), form);
+            if (!allowed.includes(tee)) {
+                return res.status(400).json({
+                    error: `${teeNotAllowedMessage(tee, form.name)} Use Edit Details on ${item.name} in your cart to choose another tee.`
+                });
+            }
+        }
+
         // Prepare line items for Stripe
         const lineItems = cartItems.map(item => {
             // Product name (shown on first line in Stripe)
@@ -122,6 +152,7 @@ router.post('/create-checkout-session', async (req, res) => {
                     
                     if (form.ghin) mainPlayerText += `, ${form.ghin}`;
                     
+                    mainPlayerText += `, ${normalizeTee(form.tee)} Tee`;
                     if (form.startingTime) mainPlayerText += `, ${form.startingTime}`;
                     if (form.cartOption) mainPlayerText += `, ${form.cartOption}`;
                     
@@ -211,6 +242,7 @@ router.post('/create-checkout-session', async (req, res) => {
                     phone: form.phone || '',
                     ghin: form.ghin || '',
                     startingTime: form.startingTime || '',
+                    tee: normalizeTee(form.tee),
                     cartOption: form.cartOption || '',
                     sidePots: (form.sidePots || false).toString(),
                     roulette: (form.roulette || false).toString()
@@ -270,6 +302,9 @@ router.post('/create-checkout-session', async (req, res) => {
                     phone: form.phone || '',
                     ghin: form.ghin || ''
                 };
+                if (item.name === 'New Membership') {
+                    member.birthdate = normalizeBirthdate(form.birthdate);
+                }
                 
                 metadata[`item_${index}_type`] = 'membership';
                 metadata[`item_${index}_name`] = item.name;

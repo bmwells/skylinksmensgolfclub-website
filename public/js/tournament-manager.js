@@ -395,6 +395,9 @@ function renderFoursome(foursome, tournamentId, sortedIndex, entryNumber) {
     // Format start time
     const startTime = foursome.startTime ? foursome.startTime : 'Not specified';
     
+    // Tee: entries made before tees existed have none
+    const teeLabel = ['Blue', 'White', 'Red'].includes(foursome.tee) ? `${foursome.tee} Tee` : 'Not specified';
+    
     // Format cart option - handle empty string
     const cartOption = foursome.cartOption ? foursome.cartOption : 'None';
     
@@ -455,6 +458,10 @@ function renderFoursome(foursome, tournamentId, sortedIndex, entryNumber) {
                 <div class="meta-item">
                     <span class="meta-label">Start Time:</span>
                     <span class="meta-value">${startTime}</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Tee:</span>
+                    <span class="meta-value">${teeLabel}</span>
                 </div>
                 <div class="meta-item">
                     <span class="meta-label">Cart Option:</span>
@@ -1228,6 +1235,12 @@ function fillEditFoursomeModal(foursome) {
         document.getElementById('editRoulette').checked = false;
     }
     
+    // Set tee ("Not specified" for entries made before tees existed)
+    const teeSelect = document.getElementById('editTee');
+    if (teeSelect) {
+        teeSelect.value = ['Blue', 'White', 'Red'].includes(foursome.tee) ? foursome.tee : '';
+    }
+    
     // Fill other foursome details with dropdowns
     const startTimeSelect = document.getElementById('editStartTime');
     const cartOptionSelect = document.getElementById('editCartOption');
@@ -1425,6 +1438,10 @@ async function saveFoursomeChanges() {
             player1: player1Data,
             notes: notes // Include notes
         };
+        
+        // Tee: left unchanged if this older entry still shows "Not specified"
+        const teeValue = document.getElementById('editTee')?.value;
+        if (teeValue) updateData.tee = teeValue;
         
         console.log('Sending foursome update:', updateData);
         

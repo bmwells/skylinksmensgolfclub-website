@@ -224,6 +224,11 @@ function render() {
         </div>
         
         <div class="compact-input">
+          <label>Birthdate</label>
+          <input type="date" value="${AdminCommon.escapeHtml(toDateInputValue(member.birthdate))}" min="1900-01-01" max="${todayDateInputValue()}" onchange="updateBirthdate(${memberIndex}, this.value)" class="birthdate-input">
+        </div>
+        
+        <div class="compact-input">
           <label>GHIN Number</label>
           <input value="${AdminCommon.escapeHtml(member.ghin || '')}" oninput="updateGHIN(${memberIndex}, this.value)" placeholder="1234567" class="ghin-input">
         </div>
@@ -386,6 +391,21 @@ function updatePhone(memberIndex, value) {
   AdminCommon.updateItem(memberIndex, 'phoneNum', value);
 }
 
+// Birthdates are stored as "YYYY-MM-DD" text, or null when not known
+function toDateInputValue(value) {
+  const match = String(value || '').match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : '';
+}
+
+function todayDateInputValue() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function updateBirthdate(memberIndex, value) {
+  AdminCommon.updateItem(memberIndex, 'birthdate', toDateInputValue(value) || null);
+}
+
 function updateGHIN(memberIndex, value) {
   // Store GHIN as an integer (empty string if blank)
   AdminCommon.updateItem(memberIndex, 'ghin', toIntOrEmpty(value));
@@ -427,6 +447,7 @@ function addMember() {
     ghin: '',
     index: '',
     entryNum: '',
+    birthdate: null,
     isBoard: false
   });
   

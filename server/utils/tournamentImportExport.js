@@ -1,5 +1,6 @@
 // server/utils/tournamentImportExport.js
 const ExcelJS = require('exceljs');
+const { normalizeTeeOrEmpty } = require('./tee');
 
 // Header names are matched without spaces, so "Payment Amount" and
 // "PaymentAmount" both work.
@@ -61,6 +62,7 @@ async function parseExcelFile(fileBuffer) {
             basePrice: parseFloat(row.getCell('BasePrice')?.value || 0) || 0,
             cartOption: row.getCell('Cart Option')?.value || '',
             startTime: row.getCell('Start Time')?.value || '',
+            tee: normalizeTeeOrEmpty(row.getCell('Tee')?.value),
             customerEmail: row.getCell('CustomerEmail')?.value || '',
             customerName: row.getCell('CustomerName')?.value || '',
             notes: row.getCell('Notes')?.value?.toString() || '', 
@@ -138,6 +140,7 @@ function parseCsvTsvFile(fileBuffer, delimiter) {
             basePrice: parseFloat(row.BasePrice || 0) || 0,
             cartOption: row.CartOption || '',
             startTime: row.StartTime || '',
+            tee: normalizeTeeOrEmpty(row.Tee),
             customerEmail: row.CustomerEmail || '',
             customerName: row.CustomerName || '',
             notes: row.Notes || '', 
@@ -195,6 +198,7 @@ async function createExcelWorkbook(entries) {
     const headers = [
         'Foursome Number',
         'Start Time',
+        'Tee',
         'Cart Option',
         'Payment Amount',
         'Base Price',
@@ -254,6 +258,7 @@ async function createExcelWorkbook(entries) {
         // Basic foursome info
         row.push(index + 1); // FoursomeNumber
         row.push(entry.startTime || ''); // StartTime
+        row.push(entry.tee || ''); // Tee (blank for entries made before tees existed)
         row.push(entry.cartOption || ''); // CartOption
         row.push(entry.paymentAmount || 0); // PaymentAmount
         row.push(entry.basePrice || 0); // BasePrice
@@ -325,6 +330,7 @@ function createCsvTsvText(entries, delimiter) {
     const headers = [
         'Foursome Number',
         'Start Time',
+        'Tee',
         'Cart Option',
         'Payment Amount',
         'Base Price',
@@ -383,6 +389,7 @@ function createCsvTsvText(entries, delimiter) {
         // Basic foursome info
         row.push(index + 1); // FoursomeNumber
         row.push(entry.startTime || ''); // StartTime
+        row.push(entry.tee || ''); // Tee (blank for entries made before tees existed)
         row.push(entry.cartOption || ''); // CartOption
         row.push(entry.paymentAmount || 0); // PaymentAmount
         row.push(entry.basePrice || 0); // BasePrice

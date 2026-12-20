@@ -65,6 +65,24 @@
             flex: 1;
             position: relative;
         }
+
+        .edit-modal .birthdate-inputs {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1.2fr;
+            gap: 10px;
+        }
+
+        .edit-modal .birthdate-inputs select {
+            width: 100%;
+            min-width: 0;
+            padding: 12px 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            background: #fff;
+        }
         
         .edit-modal .modal-footer {
             margin-top: 25px;
@@ -137,6 +155,36 @@
                 <div class="col">
                     <label for="modal-phone">Phone *</label>
                     <input id="modal-phone" required maxlength="14" />
+                </div>
+            </div>
+
+            <!-- Birthdate Row - shown for new memberships only -->
+            <div class="row" id="birthdate-row" style="display: none;">
+                <div class="col">
+                    <label for="modal-birth-month">Birthdate *</label>
+                    <div class="birthdate-inputs">
+                        <select id="modal-birth-month" aria-label="Birth month">
+                            <option value="">Month</option>
+                            <option value="1">January</option>
+                            <option value="2">February</option>
+                            <option value="3">March</option>
+                            <option value="4">April</option>
+                            <option value="5">May</option>
+                            <option value="6">June</option>
+                            <option value="7">July</option>
+                            <option value="8">August</option>
+                            <option value="9">September</option>
+                            <option value="10">October</option>
+                            <option value="11">November</option>
+                            <option value="12">December</option>
+                        </select>
+                        <select id="modal-birth-day" aria-label="Birth day">
+                            <option value="">Day</option>
+                        </select>
+                        <input id="modal-birth-year" aria-label="Birth year" placeholder="Year"
+                               inputmode="numeric" maxlength="4" />
+                    </div>
+                    <div id="birthdate-error" class="name-error" style="display: none;"></div>
                 </div>
             </div>
 
