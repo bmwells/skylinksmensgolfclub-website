@@ -117,17 +117,22 @@ router.post('/create-checkout-session', async (req, res) => {
             }
         }
 
-        // Tee must suit Player 1's age (under 60: Blue; 60-69: Blue/White;
-        // 70+ or birthdate unknown: any tee)
+        // Each player's tee must suit their age (under 60: Blue; 60-69:
+        // Blue/White; 70+, no birthdate saved, or not a member: any tee)
         for (const item of cartItems) {
             if (item.type !== 'tournament') continue;
             const form = item.form || {};
-            const tee = normalizeTee(form.tee);
-            const allowed = await allowedTeesForPlayer(await connectDB(), form);
-            if (!allowed.includes(tee)) {
-                return res.status(400).json({
-                    error: `${teeNotAllowedMessage(tee, form.name)} Use Edit Details on ${item.name} in your cart to choose another tee.`
-                });
+            const players = [form];
+            const player2 = Array.isArray(form.additionalPlayers) ? form.additionalPlayers[0] : null;
+            if (player2 && String(player2.name || '').trim()) players.push(player2);
+            for (const player of players) {
+                const tee = normalizeTee(player.tee);
+                const allowed = await allowedTeesForPlayer(await connectDB(), player);
+                if (!allowed.includes(tee)) {
+                    return res.status(400).json({
+                        error: `${teeNotAllowedMessage(tee, player.name)} Use Edit Details on ${item.name} in your cart to choose another tee.`
+                    });
+                }
             }
         }
 
@@ -154,7 +159,6 @@ router.post('/create-checkout-session', async (req, res) => {
                     
                     mainPlayerText += `, ${normalizeTee(form.tee)} Tee`;
                     if (form.startingTime) mainPlayerText += `, ${form.startingTime}`;
-                    if (form.cartOption) mainPlayerText += `, ${form.cartOption}`;
                     
                     let addons = [];
                     if (form.sidePots) addons.push('+SP');
@@ -175,6 +179,7 @@ router.post('/create-checkout-session', async (req, res) => {
                             let formattedName = `${idx + 2}: ${shortPlayerName}`;
                             
                             if (player.ghin) formattedName += `, ${player.ghin}`;
+                            if (idx === 0) formattedName += `, ${normalizeTee(player.tee)} Tee`;
                             
                             // Add sidepot indicator for Player 2
                             if (idx === 0 && player.sidePots) {
@@ -243,7 +248,6 @@ router.post('/create-checkout-session', async (req, res) => {
                     ghin: form.ghin || '',
                     startingTime: form.startingTime || '',
                     tee: normalizeTee(form.tee),
-                    cartOption: form.cartOption || '',
                     sidePots: (form.sidePots || false).toString(),
                     roulette: (form.roulette || false).toString()
                 };
@@ -260,9 +264,10 @@ router.post('/create-checkout-session', async (req, res) => {
                             ghin: player.ghin || ''
                         };
                         
-                        // Only include sidePots for Player 2 (index 0)
+                        // Only include sidePots and tee for Player 2 (index 0)
                         if (playerIndex === 0) {
                             playerData.sidePots = (player.sidePots || false).toString();
+                            playerData.tee = normalizeTee(player.tee);
                         }
                         
                         additionalPlayers.push(playerData);

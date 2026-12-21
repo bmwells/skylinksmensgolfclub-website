@@ -543,6 +543,10 @@ class MemberAutocomplete {
 
         this.hide(inputId);
 
+        // Let other code know a member was picked (e.g. to update the tees
+        // this player may choose), since filling fields fires no events
+        if (input) input.dispatchEvent(new CustomEvent('member-selected', { bubbles: true, detail: { inputId } }));
+
         // Trigger validation check after selection
         if (inputId === 'modal-name') {
             setTimeout(() => {

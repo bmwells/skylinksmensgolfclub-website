@@ -226,16 +226,6 @@ body {
             border: 1px solid #c8e6c9;
         }
         
-        .cart-option-tag {
-            background: #e3f2fd;
-            color: #1565c0;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 13px;
-            font-weight: bold;
-            border: 1px solid #bbdefb;
-        }
-        
         .success-actions {
             display: flex;
             gap: 15px;

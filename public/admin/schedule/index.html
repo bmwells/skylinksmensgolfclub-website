@@ -52,17 +52,17 @@
       .status-selector button:hover { background: #718096; }
       .status-upcoming-btn.active { background: #38a169 !important; border-color: #38a169; }
       .status-past-btn.active { background: #ed8936 !important; border-color: #ed8936; }
-      input[type="text"], textarea {
+      .row input:not([type]), input[type="text"], textarea {
         background: #2d3748;
         border-color: #4a5568;
         color: #e2e8f0;
       }
-      input[type="text"]:focus, textarea:focus {
+      .row input:not([type]):focus, input[type="text"]:focus, textarea:focus {
         border-color: #63b3ed;
         background: #2d3748;
         color: #e2e8f0;
       }
-      input[type="text"]::placeholder, textarea::placeholder { color: #a0aec0; }
+      .row input:not([type])::placeholder, input[type="text"]::placeholder, textarea::placeholder { color: #a0aec0; }
       .delete-btn { background: #c53030; color: white; }
       .delete-btn:hover { background: #e53e3e; }
       .bullet-point-btn {
@@ -193,7 +193,10 @@
         border-color: #2b6eb0;
       }
       .rich-toolbar select.size-dropdown {
-        background: #2d3748;
+        background-color: #2d3748;
+        background-repeat: no-repeat;
+        background-position: right 4px center;
+        background-size: 8px 6px;
         color: #e2e8f0;
         border-color: #4a5568;
         background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='M0 0l4 6 4-6z' fill='%23a0aec0'/%3E%3C/svg%3E");
@@ -271,7 +274,24 @@
     .section-header h3 { margin: 0; }
     .delete { background: #dc3545; color: white; border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer; }
     .delete:hover { background: #c82333; }
+    .event-actions { display: flex; gap: 8px; }
+    .duplicate { background: #0066cc; color: white; border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer; }
+    .duplicate:hover { background: #0052a3; }
+    .row.just-added { box-shadow: 0 0 0 3px #28a745; transition: box-shadow 0.3s; }
     button { cursor: pointer; }
+    @media (prefers-color-scheme: dark) {
+      .row {
+        background: #1a202c;
+        border-color: #4a5568;
+        color: #e2e8f0;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+      }
+      .row .section-header { border-bottom-color: #4a5568; }
+      .row .event-heading, .row label { color: #e2e8f0; }
+      .row .preview-details { border-top-color: #4a5568 !important; }
+      .row .event-preview a { color: #63b3ed; }
+      .row select { border-color: #4a5568; }
+    }
   </style>
 </head>
 <body>
@@ -285,7 +305,7 @@
 
 <div class="controls">
   <button onclick="addEvent()">📅 Add New Event</button>
-  <button onclick="AdminCommon.saveWithAlert()" style="background: #28a745;">💾 Save Changes</button>
+  <button onclick="sortEventsByDate(); renderKeepingPlace(); AdminCommon.saveWithAlert()" style="background: #28a745;">💾 Save Changes</button>
 </div>
 
 <!-- Schedule Section -->
@@ -363,7 +383,12 @@ function syncEditableFromEvent(index) {
 // MAIN RENDER
 // --------------------------------------------------------------
 
+// Events in the order they're currently drawn on the page (the data may be
+// re-sorted before the page is redrawn)
+let renderedOrder = [];
+
 function render() {
+  renderedOrder = AdminCommon.data.slice();
   const container = document.getElementById('events');
   container.innerHTML = '';
 
@@ -405,8 +430,9 @@ function render() {
 
     row.innerHTML = `
       <div class="section-header">
-        <h3>${event.title || 'Untitled'} - ${event.date || ''}</h3>
-        <div>
+        <h3 class="event-heading">${headingHtml(event)}</h3>
+        <div class="event-actions">
+          <button class="duplicate" onclick="duplicateEvent(${index})" title="Add a copy of this event">⧉ Duplicate</button>
           <button class="delete" onclick="deleteEvent(${index})">Delete</button>
         </div>
       </div>
@@ -419,7 +445,7 @@ function render() {
         </div>
         <div style="flex:1;">
           <div class="input-group"><label>Full Date</label>
-            <input value="${AdminCommon.escapeHtml(event.date || '')}" oninput="updateEvent(${index}, 'date', this.value)" placeholder="e.g., December 14, 2025">
+            <input value="${AdminCommon.escapeHtml(event.date || '')}" oninput="updateEvent(${index}, 'date', this.value)" onchange="resortAfterEdit(${index})" placeholder="e.g., December 14, 2025">
           </div>
         </div>
       </div>
@@ -427,12 +453,12 @@ function render() {
       <div class="form-row">
         <div style="flex:1;">
           <div class="input-group"><label>Display Month</label>
-            <input value="${AdminCommon.escapeHtml(displayMonth)}" oninput="updateDisplayDate(${index}, 'month', this.value)" placeholder="Dec">
+            <input value="${AdminCommon.escapeHtml(displayMonth)}" oninput="updateDisplayDate(${index}, 'month', this.value)" onchange="resortAfterEdit(${index})" placeholder="Dec">
           </div>
         </div>
         <div style="flex:1;">
           <div class="input-group"><label>Display Day</label>
-            <input value="${AdminCommon.escapeHtml(displayDay)}" oninput="updateDisplayDate(${index}, 'day', this.value)" placeholder="14 or 16-17">
+            <input value="${AdminCommon.escapeHtml(displayDay)}" oninput="updateDisplayDate(${index}, 'day', this.value)" onchange="resortAfterEdit(${index})" placeholder="14 or 16-17">
           </div>
         </div>
         <div style="flex:2;">
@@ -508,13 +534,7 @@ function render() {
 
       <div class="event-preview">
         <h4>Preview:</h4>
-        <div><strong>${AdminCommon.escapeHtml(event.title)}</strong> - ${AdminCommon.escapeHtml(event.date)}</div>
-        <div>Status: ${event.status === 'upcoming' ? '🟢 Upcoming' : '⚫ Past'}</div>
-        <div>Display: ${AdminCommon.escapeHtml(displayMonth)} ${AdminCommon.escapeHtml(displayDay)}</div>
-        <div>Time: ${AdminCommon.escapeHtml(event.timeRange)}</div>
-        <div>Entry Fee: ${AdminCommon.escapeHtml(event.entryFee || 'N/A')}</div>
-        <div>Format: ${AdminCommon.escapeHtml(event.format || 'N/A')}</div>
-        ${event.rulesUrl ? `<div>Rules: <a href="${AdminCommon.escapeHtml(event.rulesUrl)}" target="_blank">View Rules</a></div>` : ''}
+        <div class="preview-summary">${previewSummaryHtml(event)}</div>
         <div class="preview-details" style="margin-top:8px; border-top:1px solid #dee2e6; padding-top:8px;"></div>
       </div>
     `;
@@ -532,6 +552,98 @@ function render() {
 
   // re-setup input listeners
   AdminCommon.setupInputListeners();
+}
+
+function headingHtml(event) {
+  return `${AdminCommon.escapeHtml(event.title || 'Untitled')} - ${AdminCommon.escapeHtml(event.date || '')}`;
+}
+
+function previewSummaryHtml(event) {
+  const esc = (v) => AdminCommon.escapeHtml(v || '');
+  return `
+        <div><strong>${esc(event.title)}</strong> - ${esc(event.date)}</div>
+        <div>Status: ${event.status === 'upcoming' ? '🟢 Upcoming' : '⚫ Past'}</div>
+        <div>Display: ${esc(event.displayDate?.month)} ${esc(event.displayDate?.day)}</div>
+        <div>Time: ${esc(event.timeRange)}</div>
+        <div>Entry Fee: ${esc(event.entryFee) || 'N/A'}</div>
+        <div>Format: ${esc(event.format) || 'N/A'}</div>
+        ${event.rulesUrl ? `<div>Rules: <a href="${esc(event.rulesUrl)}" target="_blank">View Rules</a></div>` : ''}`;
+}
+
+// Update one event's heading and preview without rebuilding the page
+function refreshRowSummary(index) {
+  const row = document.querySelector(`.row[data-index="${index}"]`);
+  const ev = AdminCommon.data[index];
+  if (!row || !ev) return;
+  const heading = row.querySelector('.event-heading');
+  if (heading) heading.innerHTML = headingHtml(ev);
+  const summary = row.querySelector('.preview-summary');
+  if (summary) summary.innerHTML = previewSummaryHtml(ev);
+}
+
+// Rebuild the list but keep the screen where it was: the anchor event (or the
+// event being typed in, or the one at the top of the screen) stays at the same
+// spot, even if sorting moved it, and the cursor goes back to the same field.
+function renderKeepingPlace(anchorEvent) {
+  const rows = [...document.querySelectorAll('#events > .row')];
+  const eventOfRow = (row) => renderedOrder[parseInt(row.dataset.index, 10)];
+
+  // Field that has the cursor, if any
+  const active = document.activeElement;
+  const activeRow = active && active.closest ? active.closest('#events > .row') : null;
+  let focus = null;
+  if (activeRow) {
+    const fields = [...activeRow.querySelectorAll('input, select, textarea, [contenteditable="true"]')];
+    const at = fields.indexOf(active);
+    if (at !== -1) {
+      focus = { event: eventOfRow(activeRow), at,
+                start: typeof active.selectionStart === 'number' ? active.selectionStart : null,
+                end: typeof active.selectionEnd === 'number' ? active.selectionEnd : null };
+    }
+  }
+
+  let anchor = anchorEvent || (focus && focus.event) || null;
+  if (!anchor) {
+    const visible = rows.find(r => r.getBoundingClientRect().bottom > 0);
+    anchor = visible ? eventOfRow(visible) : null;
+  }
+  const anchorRowBefore = anchor ? rows.find(r => eventOfRow(r) === anchor) : null;
+  const topBefore = anchorRowBefore ? anchorRowBefore.getBoundingClientRect().top : null;
+
+  render();
+
+  const rowFor = (ev) => {
+    const i = AdminCommon.data.indexOf(ev);
+    return i === -1 ? null : document.querySelector(`#events > .row[data-index="${i}"]`);
+  };
+  const anchorRow = anchor ? rowFor(anchor) : null;
+  if (anchorRow) {
+    if (topBefore !== null) window.scrollBy(0, anchorRow.getBoundingClientRect().top - topBefore);
+    else anchorRow.scrollIntoView({ block: 'start' });
+  }
+  if (focus) {
+    const row = rowFor(focus.event);
+    const field = row ? row.querySelectorAll('input, select, textarea, [contenteditable="true"]')[focus.at] : null;
+    if (field) {
+      field.focus({ preventScroll: true });
+      if (focus.start !== null && typeof field.setSelectionRange === 'function') {
+        try { field.setSelectionRange(focus.start, focus.end); } catch (e) {}
+      }
+    }
+  }
+}
+
+// Called when a date field is left: put the event in date order, keeping
+// the screen in place (runs after the cursor has moved to the next field)
+function resortAfterEdit(index) {
+  const ev = AdminCommon.data[index];
+  setTimeout(() => {
+    const before = AdminCommon.data.slice();
+    sortEventsByDate();
+    const moved = AdminCommon.data.some((e, i) => e !== before[i]);
+    if (moved) renderKeepingPlace();
+    else refreshRowSummary(AdminCommon.data.indexOf(ev));
+  }, 0);
 }
 
 // helper to get editable by index
@@ -566,25 +678,41 @@ function updatePreviewForEvent(index) {
 
 function updateEvent(index, field, value) {
   AdminCommon.updateItem(index, field, value);
-  if (field === 'date' || field === 'status') {
-    sortEventsByDate();
-    render();
-  }
+  refreshRowSummary(index);
 }
 
 function updateDisplayDate(index, field, value) {
   if (!AdminCommon.data[index].displayDate) AdminCommon.data[index].displayDate = {};
   AdminCommon.data[index].displayDate[field] = value;
   AdminCommon.markUnsaved();
-  sortEventsByDate();
-  render();
+  refreshRowSummary(index);
 }
 
 function setEventStatus(index, status) {
-  AdminCommon.data[index].status = status;
+  const ev = AdminCommon.data[index];
+  ev.status = status;
   AdminCommon.markUnsaved();
   sortEventsByDate();
-  render();
+  renderKeepingPlace(ev);
+}
+
+// Add a copy of an event right below it (then date order applies)
+function duplicateEvent(index) {
+  const original = AdminCommon.data[index];
+  if (!original) return;
+  const copy = JSON.parse(JSON.stringify(original));
+  copy.id = 'new-' + Date.now();
+  copy.title = `${original.title || 'Untitled'} (Copy)`;
+  AdminCommon.data.splice(index + 1, 0, copy);
+  AdminCommon.markUnsaved();
+  sortEventsByDate();
+  renderKeepingPlace(original);
+  const row = document.querySelector(`#events > .row[data-index="${AdminCommon.data.indexOf(copy)}"]`);
+  if (row) {
+    row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    row.classList.add('just-added');
+    setTimeout(() => row.classList.remove('just-added'), 1600);
+  }
 }
 
 function addEvent() {
@@ -614,8 +742,8 @@ function addEvent() {
 
 function deleteEvent(index) {
   if (AdminCommon.deleteItem(index, 'Delete this event?')) {
-    editableMap.delete(index);
-    render();
+    editableMap.clear();
+    render(); // the page keeps its scroll spot; the next event moves up into place
   }
 }
 

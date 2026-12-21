@@ -103,17 +103,24 @@ function initializeCommon() {
         }
     };
     
-    // Set up auto-init when DOM is ready
-    document.addEventListener('DOMContentLoaded', function() {
-        // Insert modal if not already present
-        if (!document.getElementById('unsavedModal')) {
+    // Modules finish loading after the page has loaded, so set things up now
+    // (waiting for DOMContentLoaded here would never fire)
+    const setUp = function() {
+        if (AdminCommon.ensureUnsavedModal) {
+            AdminCommon.ensureUnsavedModal();
+        } else if (!document.getElementById('unsavedModal')) {
             const modalContainer = AdminCommon.createElement('div', '', ModalTemplate.createUnsavedModal());
             document.body.insertBefore(modalContainer, document.body.firstChild);
         }
         
         // Fix back button event listeners
         fixBackButtonListeners();
-    });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setUp);
+    } else {
+        setUp();
+    }
     
     console.log('AdminCommon initialization complete');
 }

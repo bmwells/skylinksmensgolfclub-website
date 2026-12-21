@@ -215,15 +215,6 @@
                 return;
             }
             console.log('Updating edit modal based on tournament data:', tournamentData);
-            const cartOptionContainer = document.getElementById('cart-option-container');
-            const cartOptionSelect = document.getElementById('cart-option');
-            if (cartOptionContainer && cartOptionSelect) {
-                if (tournamentData.cartOption === true) {
-                    cartOptionContainer.style.display = 'block';
-                } else {
-                    cartOptionContainer.style.display = 'none';
-                }
-            }
             const addonContainer = document.getElementById('addon-options-container');
             if (addonContainer) {
                 const hasSidePotOption = tournamentData.sidePotOption !== false;
@@ -435,6 +426,17 @@
             <input id="modal-ghin" required maxlength="8" pattern="\d{1,8}" />
         </div>
     </div>
+    <!-- Player 1's tee (only the tees their age allows are listed) -->
+    <div class="row">
+        <div class="col">
+            <label for="tee-select">Select Tee *</label>
+            <select id="tee-select" required>
+                <option value="Blue" selected>Blue Tee</option>
+                <option value="White">White Tee (60+)</option>
+                <option value="Red">Red Tee (70+)</option>
+            </select>
+        </div>
+    </div>
     
     <!-- Optional Add-ons - CONDITIONAL -->
     <div class="row" id="addon-options-container" style="display: block;">
@@ -462,21 +464,6 @@
             </div>
         </div>
     </div>
-    
-    <!-- Cart Option Dropdown (Conditional) -->
-    <div id="cart-option-container" style="margin-top: 15px;">
-        <div class="row">
-            <div class="col">
-                <label for="cart-option">Cart Option</label>
-                <select id="cart-option" style="width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem;">
-                    <option value="" disabled selected>Select cart option</option>
-                    <option value="Walking">Walking</option>
-                    <option value="Cart">Cart ($9.00)</option>
-                </select>
-            </div>
-        </div>
-    </div>
-    <!-- /Cart Option Dropdown -->
     
     <!-- Additional Player -->
     <h4 style="margin: 30px 0 15px 0; font-size: 1.1rem;">Additional Player (Optional)</h4>
@@ -515,6 +502,17 @@
                 <input id="modal-ghin2" maxlength="8" pattern="\d{1,8}" />
             </div>
         </div>
+        <!-- Player 2's tee (only the tees their age allows are listed) -->
+        <div class="row">
+            <div class="col">
+                <label for="tee-select2">Select Tee</label>
+                <select id="tee-select2">
+                    <option value="Blue" selected>Blue Tee</option>
+                    <option value="White">White Tee (60+)</option>
+                    <option value="Red">Red Tee (70+)</option>
+                </select>
+            </div>
+        </div>
 
         <!-- Pay for Player and Side Pots checkboxes - positioned side by side like main modal -->
         <div class="row">
@@ -543,20 +541,12 @@
     <div class="row" style="margin-top: 15px;">
         <div class="col">
             <label for="modal-notes">Notes (Optional)</label>
-            <textarea id="modal-notes" rows="3" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; resize: vertical;" placeholder="Any special requests or notes..."></textarea>
+            <textarea id="modal-notes" rows="3" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; resize: vertical;" placeholder="Playing partners, or any special requests or notes..."></textarea>
         </div>
     </div>
     
-    <!-- Tee and Starting Time -->
+    <!-- Starting Time -->
     <div class="row" style="margin-top: 20px;">
-        <div class="col">
-            <label for="tee-select">Select Tee *</label>
-            <select id="tee-select" required>
-                <option value="Blue" selected>Blue Tee</option>
-                <option value="White">White Tee (60+)</option>
-                <option value="Red">Red Tee (70+)</option>
-            </select>
-        </div>
         <div class="col">
             <label for="starting-time">Requested Starting Time *</label>
             <select id="starting-time" required>

@@ -142,16 +142,11 @@
     <div class="form-row">
       <div style="flex: 1; display: flex; align-items: center; padding-top: 25px;">
         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-          <input type="checkbox" id="tournament-cart-option">
-          <span>Show Cart Option</span>
-        </label>
-      </div>
-      <div style="flex: 1; display: flex; align-items: center; padding-top: 25px;">
-        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
           <input type="checkbox" id="tournament-active">
           <span>Tournament Entry is Open</span>
         </label>
       </div>
+      <div style="flex: 1;"></div> <!-- Empty div to maintain layout -->
     </div>
     
     <div class="form-row">
@@ -229,6 +224,14 @@ let pendingTournamentSelection = null; // Store tournament ID when user tries to
 
 function init() {
     if (AdminCommon.init('tournament-editor', {})) {
+        // "Save & Exit" in the unsaved-changes popup saves the open tournament
+        // (the shared save doesn't know about this form). Stays on the page if
+        // the form has a problem or the save fails; saveTournament says why.
+        AdminCommon.saveForExit = async function() {
+            if (!currentTournament) return true;
+            await saveTournament({ quiet: true });
+            return !AdminCommon.hasUnsavedChanges;
+        };
         loadTournaments(true);
     }
 }
@@ -343,7 +346,6 @@ async function loadTournament(tournamentId) {
         document.getElementById('tournament-board-discount').value = tournament.boardDiscount ?? '';
         document.getElementById('tournament-roulette').value = tournament.roulette || '';
         document.getElementById('tournament-side-pot').value = tournament.sidePot || '';
-        document.getElementById('tournament-cart-option').checked = tournament.cartOption === true;
         document.getElementById('tournament-roulette-option').checked = tournament.rouletteOption !== false; // Default to true
         document.getElementById('tournament-side-pot-option').checked = tournament.sidePotOption !== false; // Default to true
         document.getElementById('tournament-active').checked = tournament.active !== false;
@@ -564,7 +566,6 @@ async function confirmCreateTournament() {
             active: true,
             activePage: true,
             pinned: false,
-            cartOption: true,
             roulette: 30,
             rouletteOption: true, 
             sidePot: 25,
@@ -603,7 +604,7 @@ async function confirmCreateTournament() {
     }
 }
 
-async function saveTournament() {
+async function saveTournament(options = {}) {
     if (!currentTournament) {
         alert('Please select a tournament to edit');
         return;
@@ -700,7 +701,6 @@ async function saveTournament() {
             rouletteOption: document.getElementById('tournament-roulette-option').checked, // NEW
             sidePot: parseFloat(document.getElementById('tournament-side-pot').value) || 25,
             sidePotOption: document.getElementById('tournament-side-pot-option').checked, // NEW
-            cartOption: document.getElementById('tournament-cart-option').checked,
             active: document.getElementById('tournament-active').checked,
             activePage: document.getElementById('tournament-active-page').checked,
             pinned: document.getElementById('tournament-pinned').checked,
@@ -768,7 +768,7 @@ async function saveTournament() {
         // Load the tournament we just saved
         loadTournament(currentTournament);
         
-        alert('Tournament saved successfully!');
+        if (!options.quiet) alert('Tournament saved successfully!');
         
     } catch (error) {
         console.error('Error saving tournament:', error);
@@ -893,7 +893,6 @@ function resetForm() {
     document.getElementById('tournament-side-pot').value = '';
     document.getElementById('tournament-roulette-option').checked = true; 
     document.getElementById('tournament-side-pot-option').checked = true;
-    document.getElementById('tournament-cart-option').checked = true;
     document.getElementById('tournament-active').checked = true;
     document.getElementById('tournament-active-page').checked = true;
     document.getElementById('tournament-pinned').checked = false;

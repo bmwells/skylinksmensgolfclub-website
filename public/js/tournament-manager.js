@@ -369,7 +369,7 @@ function getFoursomePotStatus(foursome) {
     let hasRoulette = false;
     
     // Check all players
-    const players = [foursome.player1, foursome.player2, foursome.player3, foursome.player4];
+    const players = [foursome.player1, foursome.player2];
     players.forEach(player => {
         if (player && player.sidePot === true) {
             hasSidePot = true;
@@ -385,21 +385,27 @@ function getFoursomePotStatus(foursome) {
     };
 }
 
+// A player's tee: "Blue" | "White" | "Red", or '' if not known. Entries made
+// before each player had a tee have one `tee` for the sign-up (Player 1's).
+const TEE_VALUES = ['Blue', 'White', 'Red'];
+function teeForPlayer(foursome, playerNumber) {
+    const player = foursome && foursome[`player${playerNumber}`];
+    if (player && TEE_VALUES.includes(player.tee)) return player.tee;
+    if (playerNumber === 1 && player && TEE_VALUES.includes(foursome.tee)) return foursome.tee;
+    return '';
+}
+function teeLabel(tee) {
+    return TEE_VALUES.includes(tee) ? `${tee} Tee` : 'Not specified';
+}
+
 // Render a single foursome - USING DATABASE _id
 function renderFoursome(foursome, tournamentId, sortedIndex, entryNumber) {
-    const player1 = foursome.player1 || {};
+    // Player 1 shows the sign-up's tee if it's from before each player had one
+    const player1 = foursome.player1 ? { ...foursome.player1, tee: teeForPlayer(foursome, 1) } : {};
     const player2 = foursome.player2 || {};
-    const player3 = foursome.player3 || {};
-    const player4 = foursome.player4 || {};
     
     // Format start time
     const startTime = foursome.startTime ? foursome.startTime : 'Not specified';
-    
-    // Tee: entries made before tees existed have none
-    const teeLabel = ['Blue', 'White', 'Red'].includes(foursome.tee) ? `${foursome.tee} Tee` : 'Not specified';
-    
-    // Format cart option - handle empty string
-    const cartOption = foursome.cartOption ? foursome.cartOption : 'None';
     
     // Get foursome pot status
     const potStatus = getFoursomePotStatus(foursome);
@@ -407,9 +413,8 @@ function renderFoursome(foursome, tournamentId, sortedIndex, entryNumber) {
     // Build player name list for title
     const playerNames = [];
     
-    // Add filled player names formatted as "R. Aldana" (sign-ups now have
-    // at most 2 players, so empty slots 3-4 are left out of the title)
-    [player1, player2, player3, player4].forEach(p => {
+    // Add filled player names formatted as "R. Aldana"
+    [player1, player2].forEach(p => {
         if (p && p.name) playerNames.push(formatPlayerNameForTitle(p));
     });
     if (playerNames.length === 0) playerNames.push('Empty');
@@ -460,14 +465,6 @@ function renderFoursome(foursome, tournamentId, sortedIndex, entryNumber) {
                     <span class="meta-value">${startTime}</span>
                 </div>
                 <div class="meta-item">
-                    <span class="meta-label">Tee:</span>
-                    <span class="meta-value">${teeLabel}</span>
-                </div>
-                <div class="meta-item">
-                    <span class="meta-label">Cart Option:</span>
-                    <span class="meta-value">${cartOption}</span>
-                </div>
-                <div class="meta-item">
                     <span class="meta-label">Side Pot:</span>
                     <span class="meta-value">${potStatus.sidePot}</span>
                 </div>
@@ -483,8 +480,6 @@ function renderFoursome(foursome, tournamentId, sortedIndex, entryNumber) {
             <div class="player-grid">
                 ${renderPlayerRow(1, player1, tournamentId, foursomeId)}
                 ${renderPlayerRow(2, player2, tournamentId, foursomeId)}
-                ${renderPlayerRow(3, player3, tournamentId, foursomeId)}
-                ${renderPlayerRow(4, player4, tournamentId, foursomeId)}
             </div>
         </div>
     `;
@@ -539,6 +534,7 @@ function renderPlayerRow(playerNumber, playerData, tournamentId, foursomeId) {
                 <div><strong>Email:</strong> ${displayData.email || 'Not provided'}</div>
                 <div><strong>Phone:</strong> ${displayData.phoneNum || displayData.phone || 'Not provided'}</div>
                 <div><strong>GHIN:</strong> ${displayData.ghin || 'Not provided'}</div>
+                <div><strong>Tee:</strong> ${teeLabel(displayData.tee)}</div>
                 <div><strong>Entry #:</strong> ${displayData.entryNum || 'Not provided'}</div>
                 <div><strong>Index:</strong> ${displayData.index || 'Not provided'}</div>
                 ${!isPlayer1 ? `
@@ -558,8 +554,9 @@ function renderPlayerRow(playerNumber, playerData, tournamentId, foursomeId) {
                 onclick="showPlayerOptions('${tournamentId}', '${foursomeId}', ${playerNumber})"
                 data-player-data='${playerDataJson}'>Edit</button>`;
         } else if (foursomeId && foursomeId !== 'null') {
-            // Player 1 - no edit button, just show a placeholder for alignment
-            actionButton = `<div class="player-actions-spacer"></div>`;
+            // Player 1 - no edit button; an invisible copy of it keeps both
+            // cards' bottoms lined up
+            actionButton = `<button class="action-btn edit-btn player-actions-spacer" tabindex="-1" aria-hidden="true">Edit</button>`;
         } else {
             // Show disabled button if no valid ID
             actionButton = `<button class="action-btn edit-btn" disabled title="Cannot edit - missing foursome ID">Edit</button>`;
@@ -640,6 +637,8 @@ function editPlayerEntry() {
     // Set the checkboxes based on player data
     document.getElementById('editPlayerSidePot').checked = player.sidePot === true;
     document.getElementById('editPlayerRoulette').checked = player.roulette === true;
+    const playerTeeSelect = document.getElementById('editPlayerTee');
+    if (playerTeeSelect) playerTeeSelect.value = TEE_VALUES.includes(player.tee) ? player.tee : '';
     
     // Update modal title
     document.getElementById('editPlayerEntryTitle').textContent = `Edit Player ${currentPlayerNumber} Entry`;
@@ -681,7 +680,7 @@ async function savePlayerEntryChanges() {
     try {
         const token = localStorage.getItem('adminToken');
         
-        // Prepare update data - only update sidePot and roulette
+        // Prepare update data - side pot, roulette and tee
         const updateData = {
             [`player${playerNumber}`]: {
                 ...player,
@@ -689,6 +688,9 @@ async function savePlayerEntryChanges() {
                 roulette: roulette
             }
         };
+        // Tee left unchanged while it still shows "Not specified"
+        const playerTee = document.getElementById('editPlayerTee')?.value;
+        if (playerTee) updateData[`player${playerNumber}`].tee = playerTee;
         
         console.log('Saving player entry changes:', updateData);
         
@@ -994,7 +996,8 @@ async function confirmPlayerAction() {
             entryNum: selectedMember.entryNum ? selectedMember.entryNum.toString() : '',
             index: selectedMember.index || '',
             sidePot: false, // Default to false when adding new player
-            roulette: false // Default to false when adding new player
+            roulette: false, // Default to false when adding new player
+            tee: 'Blue' // Same default as a sign-up; change it with Edit Entry
         };
     } else {
         // Check manual entry
@@ -1019,7 +1022,8 @@ async function confirmPlayerAction() {
             entryNum: entryNum,
             index,
             sidePot: false, // Default to false when adding new player
-            roulette: false // Default to false when adding new player
+            roulette: false, // Default to false when adding new player
+            tee: 'Blue' // Same default as a sign-up; change it with Edit Entry
         };
     }
     
@@ -1091,6 +1095,11 @@ window.onclick = function(event) {
     const editFoursomeModal = document.getElementById('editFoursomeModal');
     const importModal = document.getElementById('importModal');
     const exportModal = document.getElementById('exportModal');
+    const deleteAllModal = document.getElementById('deleteAllModal');
+    
+    if (event.target === deleteAllModal) {
+        closeDeleteAllModal();
+    }
     
     if (event.target === playerModal) {
         closePlayerModal();
@@ -1235,15 +1244,14 @@ function fillEditFoursomeModal(foursome) {
         document.getElementById('editRoulette').checked = false;
     }
     
-    // Set tee ("Not specified" for entries made before tees existed)
+    // Player 1's tee ("Not specified" for entries made before tees existed)
     const teeSelect = document.getElementById('editTee');
     if (teeSelect) {
-        teeSelect.value = ['Blue', 'White', 'Red'].includes(foursome.tee) ? foursome.tee : '';
+        teeSelect.value = teeForPlayer(foursome, 1);
     }
     
     // Fill other foursome details with dropdowns
     const startTimeSelect = document.getElementById('editStartTime');
-    const cartOptionSelect = document.getElementById('editCartOption');
     
     // Set start time - match the value exactly
     if (foursome.startTime) {
@@ -1257,18 +1265,6 @@ function fillEditFoursomeModal(foursome) {
         startTimeSelect.value = '';
     }
 
-    // Set cart option - match the value exactly (can be empty string)
-    if (foursome.cartOption) {
-        // Set the value directly - this automatically selects the matching option
-        cartOptionSelect.value = foursome.cartOption;
-        
-        // Debug log to verify
-        console.log('Set cartOption to:', foursome.cartOption, 'Current value:', cartOptionSelect.value);
-    } else {
-        // Reset to default
-        cartOptionSelect.value = '';
-    }
-
     // Set notes
     const notesTextarea = document.getElementById('editNotes');
     if (notesTextarea) {
@@ -1277,7 +1273,6 @@ function fillEditFoursomeModal(foursome) {
     
     console.log('Form values set:', {
         startTime: startTimeSelect.value,
-        cartOption: cartOptionSelect.value,
         sidePot: document.getElementById('editSidePot').checked,
         roulette: document.getElementById('editRoulette').checked,
         notes: notesTextarea ? notesTextarea.value : ''
@@ -1307,7 +1302,6 @@ function resetEditFoursomeModal() {
     document.getElementById('editRoulette').checked = false;
     
     // Clear dropdowns
-    document.getElementById('editCartOption').value = '';
     document.getElementById('editStartTime').value = '';
     
     // Clear notes
@@ -1352,24 +1346,22 @@ async function saveFoursomeChanges() {
     
     // Get form values
     const startTimeSelect = document.getElementById('editStartTime');
-    const cartOptionSelect = document.getElementById('editCartOption');
     const sidePotCheckbox = document.getElementById('editSidePot');
     const rouletteCheckbox = document.getElementById('editRoulette');
     const notesTextarea = document.getElementById('editNotes');
     
-    if (!startTimeSelect || !cartOptionSelect || !sidePotCheckbox || !rouletteCheckbox || !notesTextarea) {
+    if (!startTimeSelect || !sidePotCheckbox || !rouletteCheckbox || !notesTextarea) {
         console.error('Form elements not found!');
         alert('Error: Could not find form elements.');
         return;
     }
     
     const startTime = startTimeSelect.value;
-    const cartOption = cartOptionSelect.value;
     const sidePot = sidePotCheckbox.checked;
     const roulette = rouletteCheckbox.checked;
     const notes = notesTextarea.value.trim();
     
-    console.log('Form values:', { startTime, cartOption, sidePot, roulette, notes });
+    console.log('Form values:', { startTime, sidePot, roulette, notes });
     
     // Validate required fields - ONLY START TIME IS REQUIRED
     if (!startTime) {
@@ -1431,17 +1423,16 @@ async function saveFoursomeChanges() {
             };
         }
         
+        // Player 1's tee: left unchanged if it still shows "Not specified"
+        const teeValue = document.getElementById('editTee')?.value;
+        if (player1Data && teeValue) player1Data.tee = teeValue;
+        
         // Prepare update data for foursome edit
         const updateData = {
             startTime: startTime,
-            cartOption: cartOption, // This can be empty string
             player1: player1Data,
             notes: notes // Include notes
         };
-        
-        // Tee: left unchanged if this older entry still shows "Not specified"
-        const teeValue = document.getElementById('editTee')?.value;
-        if (teeValue) updateData.tee = teeValue;
         
         console.log('Sending foursome update:', updateData);
         
@@ -1586,6 +1577,67 @@ function openImportModal() {
 function closeImportModal() {
     document.getElementById('importModal').style.display = 'none';
     document.getElementById('importFile').value = '';
+}
+
+// Delete All Foursomes: confirm popup, then delete every foursome for the
+// selected tournament
+function openDeleteAllModal() {
+    if (!currentTournament) {
+        alert('Please select a tournament first.');
+        return;
+    }
+    const tournament = tournaments.find(t => t.id === currentTournament);
+    const name = tournament ? (tournament.title || tournament.name || currentTournament) : currentTournament;
+    const count = Array.isArray(currentTournamentData) ? currentTournamentData.length : 0;
+    
+    const message = document.getElementById('deleteAllMessage');
+    message.textContent = '';
+    message.append('This will permanently delete ');
+    const strong = document.createElement('strong');
+    strong.textContent = `all ${count} foursome${count === 1 ? '' : 's'}`;
+    message.append(strong, ' for ');
+    const strongName = document.createElement('strong');
+    strongName.textContent = name;
+    message.append(strongName, '.');
+    
+    const confirmButton = document.getElementById('deleteAllConfirm');
+    confirmButton.disabled = count === 0;
+    confirmButton.textContent = 'Delete All Foursomes';
+    document.getElementById('deleteAllModal').style.display = 'flex';
+}
+
+function closeDeleteAllModal() {
+    document.getElementById('deleteAllModal').style.display = 'none';
+}
+
+async function deleteAllFoursomes() {
+    const tournamentId = currentTournament;
+    if (!tournamentId) return;
+    
+    const confirmButton = document.getElementById('deleteAllConfirm');
+    confirmButton.disabled = true;
+    confirmButton.textContent = 'Deleting...';
+    
+    try {
+        const token = localStorage.getItem('adminToken');
+        const response = await fetch(`/api/tournament-manager/all/${encodeURIComponent(tournamentId)}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(result.error || response.statusText);
+        }
+        
+        closeDeleteAllModal();
+        await loadTournamentData(tournamentId);
+        alert(`Deleted ${result.deletedCount} foursome${result.deletedCount === 1 ? '' : 's'}.`);
+    } catch (error) {
+        console.error('Error deleting all foursomes:', error);
+        alert('Error deleting foursomes: ' + error.message);
+        confirmButton.disabled = false;
+        confirmButton.textContent = 'Delete All Foursomes';
+    }
 }
 
 function openExportModal() {

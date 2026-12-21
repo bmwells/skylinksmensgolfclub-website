@@ -49,7 +49,8 @@ window.AdminCommon = {
         
         // Browser back/close protection
         window.addEventListener('beforeunload', (e) => {
-            if (this.hasUnsavedChanges) {
+            const changed = this.hasChanges ? this.hasChanges() : this.hasUnsavedChanges;
+            if (changed && !this._leaving) {
                 e.preventDefault();
                 e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
             }

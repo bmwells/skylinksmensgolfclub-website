@@ -307,33 +307,68 @@ function removeCartItem(itemId) {
 /* ============================================================
    Render Cart Page
    ============================================================ */
-// Tee for a tournament sign-up: "Blue" (default), "White" (60+) or "Red" (70+)
+// Tee for each tournament player: "Blue" (default), "White" (60+) or "Red" (70+)
 const TEE_VALUES = ['Blue', 'White', 'Red'];
+const TEE_LABELS = { Blue: 'Blue Tee', White: 'White Tee (60+)', Red: 'Red Tee (70+)' };
 function normalizeTeeValue(value) {
     return TEE_VALUES.includes(value) ? value : 'Blue';
 }
+
+// Player 1's dropdown is #tee-select, Player 2's is #tee-select2. The same
+// ids are used in the sign-up menu and the cart's Edit Details menu.
+function teeSelectFor(playerNumber) {
+    return document.getElementById(playerNumber === 2 ? "tee-select2" : "tee-select");
+}
+
+// The name, email and GHIN typed in for Player 1 or 2
+function teePlayerFromInputs(playerNumber) {
+    const suffix = playerNumber === 2 ? '2' : '';
+    const read = (field) => document.getElementById(`modal-${field}${suffix}`)?.value.trim() || '';
+    return { name: read('name'), email: read('email'), ghin: read('ghin') };
+}
+
 // Select a tee; if it isn't one of the options offered, fall back to Blue
-function setTeeSelect(value) {
-    const teeSelect = document.getElementById("tee-select");
+function setTeeSelect(value, playerNumber = 1) {
+    const teeSelect = teeSelectFor(playerNumber);
     if (!teeSelect) return;
     teeSelect.value = normalizeTeeValue(value);
     if (teeSelect.value !== normalizeTeeValue(value)) teeSelect.value = 'Blue';
 }
 
-const TEE_LABELS = { Blue: 'Blue Tee', White: 'White Tee (60+)', Red: 'Red Tee (70+)' };
+function fillTeeOptions(teeSelect, tees, selected) {
+    teeSelect.innerHTML = '';
+    tees.forEach(tee => {
+        const option = document.createElement('option');
+        option.value = tee;
+        option.textContent = TEE_LABELS[tee];
+        teeSelect.appendChild(option);
+    });
+    teeSelect.value = tees.includes(selected) ? selected : 'Blue';
+}
 
-// Ask the server which tees Player 1 may choose (by age; all three if the
-// birthdate isn't known). If the lookup fails, offer all three: checkout
-// checks again on the server.
+// Show all three tees with Blue selected (a fresh sign-up)
+function resetTeeOptions() {
+    [1, 2].forEach(n => {
+        const teeSelect = teeSelectFor(n);
+        if (!teeSelect) return;
+        teeSelect.dataset.lookup = String(Number(teeSelect.dataset.lookup || 0) + 1); // drop lookups in flight
+        fillTeeOptions(teeSelect, TEE_VALUES, 'Blue');
+    });
+}
+
+// Ask the server which tees a player may choose, by age: under 60 Blue;
+// 60-69 Blue and White; 70+, no birthdate saved, or not a member: all three.
+// No name yet, or the lookup fails: all three (checkout checks again).
 async function fetchAllowedTees(player) {
+    if (!player || !String(player.name || '').trim()) return [...TEE_VALUES];
     try {
         const response = await fetch('/api/members/allowed-tees', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                name: (player && player.name) || '',
-                email: (player && player.email) || '',
-                ghin: (player && player.ghin) || ''
+                name: player.name || '',
+                email: player.email || '',
+                ghin: player.ghin || ''
             })
         });
         if (!response.ok) return [...TEE_VALUES];
@@ -345,32 +380,52 @@ async function fetchAllowedTees(player) {
     }
 }
 
-// Rebuild the Select Tee list with only the allowed tees. Keeps the current
-// choice if it's still allowed, otherwise Blue. Returns the allowed tees.
-async function refreshTeeOptions(player) {
-    const teeSelect = document.getElementById("tee-select");
+// Rebuild a player's Select Tee list with only the tees they may choose.
+// Keeps the current choice if it's still allowed, otherwise Blue. If the
+// player is changed again before the answer comes back, the older answer is
+// ignored. Returns the allowed tees.
+async function refreshTeeOptions(player, playerNumber = 1) {
+    const teeSelect = teeSelectFor(playerNumber);
     if (!teeSelect) return [...TEE_VALUES];
-    const tees = await fetchAllowedTees(player);
-    const current = teeSelect.value;
-    teeSelect.innerHTML = '';
-    tees.forEach(tee => {
-        const option = document.createElement('option');
-        option.value = tee;
-        option.textContent = TEE_LABELS[tee];
-        teeSelect.appendChild(option);
-    });
-    teeSelect.value = tees.includes(current) ? current : 'Blue';
+    const lookup = String(Number(teeSelect.dataset.lookup || 0) + 1);
+    teeSelect.dataset.lookup = lookup;
+    const tees = await fetchAllowedTees(player || teePlayerFromInputs(playerNumber));
+    if (teeSelect.dataset.lookup === lookup) fillTeeOptions(teeSelect, tees, teeSelect.value);
     return tees;
 }
 window.refreshTeeOptions = refreshTeeOptions;
 
-function editModalPlayer1() {
-    return {
-        name: document.getElementById("modal-name")?.value.trim() || '',
-        email: document.getElementById("modal-email")?.value.trim() || '',
-        ghin: document.getElementById("modal-ghin")?.value.trim() || ''
-    };
+// Re-check a player's tees whenever their name, email or GHIN changes,
+// including when a member is picked from the suggestions. Safe to call again.
+function bindTeeRefresh(playerNumber) {
+    const suffix = playerNumber === 2 ? '2' : '';
+    ['name', 'email', 'ghin'].forEach(field => {
+        const input = document.getElementById(`modal-${field}${suffix}`);
+        if (!input || input.dataset.teeBound) return;
+        input.dataset.teeBound = '1';
+        const refresh = () => refreshTeeOptions(teePlayerFromInputs(playerNumber), playerNumber);
+        input.addEventListener('change', refresh);
+        if (field === 'name') input.addEventListener('member-selected', refresh);
+    });
 }
+
+// Before moving on: re-check the player's tees. If the chosen tee isn't
+// allowed (their details changed), it's switched to Blue and the player is
+// told. Returns true if the chosen tee can be used.
+async function confirmTeeAllowed(playerNumber) {
+    const teeSelect = teeSelectFor(playerNumber);
+    if (!teeSelect) return true;
+    const player = teePlayerFromInputs(playerNumber);
+    if (playerNumber === 2 && !player.name) return true; // no Player 2
+    const chosen = teeSelect.value || 'Blue';
+    const tees = await refreshTeeOptions(player, playerNumber);
+    if (tees.includes(chosen)) return true;
+    const rule = chosen === 'Red' ? 'players 70 and older' : 'players 60 and older';
+    alert(`${chosen} Tee is only available to ${rule}, so Player ${playerNumber}'s tee has been changed to Blue Tee. Please check it and try again.`);
+    return false;
+}
+
+window.TeeSelect = { reset: resetTeeOptions, bind: bindTeeRefresh, confirm: confirmTeeAllowed, set: setTeeSelect };
 
 // Ask the server for the real prices (same logic as checkout), which include
 // the board member price. Returns [] on any failure so the cart still renders.
@@ -469,12 +524,6 @@ async function renderCart() {
             if (item.form.name) details.push(`Player: ${item.form.name}`);
             details.push(`Tee: ${normalizeTeeValue(item.form.tee)}`);
             if (item.form.startingTime) details.push(`Starting Time: ${item.form.startingTime}`);
-            if (item.form.cartOption) {
-                details.push(`Cart Option: ${item.form.cartOption}`);
-                if (item.form.cartOption === 'Cart') {
-                    details.push(`Cart Fee: $9.00`);
-                }
-            }
             if (item.form.sidePots) {
                 const sidePotPrice = item.sidePotPrice || 25;
                 details.push(`Side Pots (Player 1): $${sidePotPrice}`);
@@ -486,7 +535,7 @@ async function renderCart() {
             if (item.form.additionalPlayers && item.form.additionalPlayers.length > 0) {
                 const playerDetails = item.form.additionalPlayers.map((p, index) => {
                     const playerNum = index + 2;
-                    let details = p.name;
+                    let details = `${p.name} (${normalizeTeeValue(p.tee)} Tee)`;
                     if (p.payForPlayer) {
                         details += ' (paid)';
                     }
@@ -594,15 +643,12 @@ function openTournamentEditModal(item, tournamentData = null) {
     console.log('openTournamentEditModal called with item:', item);
     console.log('tournamentData:', tournamentData);
     
-    const cartOptionEnabled = tournamentData ? tournamentData.cartOption : item.cartOptionEnabled || false;
-
     let dataToPass = tournamentData;
     if (!dataToPass) {
         console.log('No tournament data passed, building from item properties');
         dataToPass = {
             sidePotOption: item.sidePotOptionEnabled !== false,
             rouletteOption: item.rouletteOptionEnabled !== false,
-            cartOption: item.cartOptionEnabled || false,
             sidePot: item.sidePotPrice || 25,
             roulette: item.roulettePrice || 30,
             price: item.basePrice || 0,
@@ -623,14 +669,7 @@ function openTournamentEditModal(item, tournamentData = null) {
         })
         .then(html => {
             console.log('Edit modal HTML loaded successfully');
-            let modifiedHtml = html;
-
-            if (!cartOptionEnabled) {
-                modifiedHtml = modifiedHtml.replace(
-                    /<!-- Cart Option Dropdown \(Conditional\) -->[\s\S]*?<!-- \/Cart Option Dropdown -->/,
-                    ''
-                );
-            }
+            const modifiedHtml = html;
 
             const existingModal = document.getElementById("edit-modal");
             if (existingModal) existingModal.remove();
@@ -683,15 +722,6 @@ function openTournamentEditModal(item, tournamentData = null) {
             document.getElementById("side-pots").checked = item.form.sidePots || false;
             document.getElementById("roulette").checked = item.form.roulette || false;
             
-            // Set tee (items added before tees existed get the default, Blue)
-            setTeeSelect(item.form.tee);
-            refreshTeeOptions({ name: item.form.name, email: item.form.email, ghin: item.form.ghin })
-                .then(() => setTeeSelect(item.form.tee));
-            ["modal-name", "modal-email", "modal-ghin"].forEach(id => {
-                const input = document.getElementById(id);
-                if (input) input.addEventListener('change', () => refreshTeeOptions(editModalPlayer1()));
-            });
-            
             // Set starting time - using a simpler approach
             const startingTimeSelect = document.getElementById("starting-time");
             if (startingTimeSelect && item.form.startingTime) {
@@ -711,24 +741,6 @@ function openTournamentEditModal(item, tournamentData = null) {
             } else if (startingTimeSelect) {
                 console.log('No starting time value to set, resetting to placeholder');
                 startingTimeSelect.selectedIndex = 0;
-            }
-
-            // Set cart option if enabled
-            if (cartOptionEnabled) {
-                const cartOptionSelect = document.getElementById("cart-option");
-                if (cartOptionSelect && item.form.cartOption) {
-                    console.log('Setting cart option to:', item.form.cartOption);
-                    cartOptionSelect.value = item.form.cartOption;
-                    if (cartOptionSelect.value !== item.form.cartOption) {
-                        for (let i = 0; i < cartOptionSelect.options.length; i++) {
-                            if (cartOptionSelect.options[i].text === item.form.cartOption || 
-                                cartOptionSelect.options[i].value === item.form.cartOption) {
-                                cartOptionSelect.selectedIndex = i;
-                                break;
-                            }
-                        }
-                    }
-                }
             }
 
             // Fill additional player (Player 2 only)
@@ -754,6 +766,18 @@ function openTournamentEditModal(item, tournamentData = null) {
                 }
             }
 
+            // Tees: each player's saved tee (Blue for items added before tees
+            // existed), then only the tees their age allows. Re-checked when a
+            // player's name, email or GHIN changes.
+            const savedTee2 = item.form.additionalPlayers && item.form.additionalPlayers[0]
+                ? item.form.additionalPlayers[0].tee : 'Blue';
+            setTeeSelect(item.form.tee, 1);
+            setTeeSelect(savedTee2, 2);
+            [1, 2].forEach(n => {
+                bindTeeRefresh(n);
+                refreshTeeOptions(teePlayerFromInputs(n), n);
+            });
+
             // Fill notes
             const notesInput = document.getElementById('modal-notes');
             if (notesInput) {
@@ -770,7 +794,8 @@ function openTournamentEditModal(item, tournamentData = null) {
 
             // Double-check starting time after a delay (in case the dropdown was re-rendered)
             setTimeout(() => {
-                setTeeSelect(item.form.tee);
+                const teeSelect1 = teeSelectFor(1);
+                if (teeSelect1 && teeSelect1.value !== normalizeTeeValue(item.form.tee)) setTeeSelect(item.form.tee, 1);
                 const startingTimeSelect = document.getElementById("starting-time");
                 if (startingTimeSelect && item.form.startingTime) {
                     console.log('Double-check starting time, current value:', startingTimeSelect.value);
@@ -1070,11 +1095,9 @@ function saveEditModal() {
         console.log('Saving edit for item:', item);
 
         if (item.type === 'tournament') {
-            const chosenTee = document.getElementById("tee-select")?.value || 'Blue';
-            refreshTeeOptions(editModalPlayer1()).then(tees => {
-                if (!tees.includes(chosenTee)) {
-                    const rule = chosenTee === 'Red' ? 'players 70 and older' : 'players 60 and older';
-                    alert(`${chosenTee} Tee is only available to ${rule}. Please choose another tee.`);
+            // Each player's tee must suit their age
+            (async () => (await confirmTeeAllowed(1)) && (await confirmTeeAllowed(2)))().then(ok => {
+                if (!ok) {
                     isSaving = false;
                     saveButtons.forEach(btn => btn.disabled = false);
                     return;
@@ -1108,8 +1131,6 @@ function saveTournamentEditModal() {
     
     console.log('saveTournamentEditModal - item before update:', item);
     
-    const cartOptionEnabled = item.cartOptionEnabled || false;
-    
     const updatedForm = {
         name: document.getElementById("modal-name").value,
         email: document.getElementById("modal-email").value,
@@ -1120,15 +1141,6 @@ function saveTournamentEditModal() {
         startingTime: document.getElementById("starting-time").value,
         tee: normalizeTeeValue(document.getElementById("tee-select")?.value)
     };
-    
-    let cartOptionAddedPrice = 0;
-    if (cartOptionEnabled && document.getElementById("cart-option")) {
-        updatedForm.cartOption = document.getElementById("cart-option").value;
-        if (document.getElementById("cart-option").value === 'Cart') {
-            cartOptionAddedPrice = 9.00;
-            updatedForm.cartOptionAddedPrice = cartOptionAddedPrice;
-        }
-    }
     
     const additionalPlayers = [];
     let additionalPlayersTotalFee = 0;
@@ -1175,7 +1187,8 @@ function saveTournamentEditModal() {
                 phone: document.getElementById(`modal-phone${i}`).value,
                 ghin: document.getElementById(`modal-ghin${i}`).value,
                 payForPlayer: payCheckbox ? payCheckbox.checked : false,
-                sidePots: playerSidePots
+                sidePots: playerSidePots,
+                tee: normalizeTeeValue(teeSelectFor(i)?.value)
             };
             additionalPlayers.push(playerData);
             if (playerData.payForPlayer) {
@@ -1196,7 +1209,7 @@ function saveTournamentEditModal() {
         updatedForm.notes = '';
     }
     
-    const totalPrice = basePrice + addonsTotal + cartOptionAddedPrice + additionalPlayersTotalFee;
+    const totalPrice = basePrice + addonsTotal + additionalPlayersTotalFee;
     
     console.log('saveTournamentEditModal - calculated totalPrice:', totalPrice);
     console.log('saveTournamentEditModal - updatedForm:', updatedForm);

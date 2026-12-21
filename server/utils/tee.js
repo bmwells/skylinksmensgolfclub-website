@@ -90,6 +90,19 @@ async function allowedTeesForPlayer(db, player, today = new Date()) {
     return allowedTeesForBirthdate(member ? member.birthdate : null, today);
 }
 
+/**
+ * A registration's tee for player 1-4: "Blue" | "White" | "Red", or '' if
+ * not known. Each player now has their own `tee`; registrations made before
+ * that had one `tee` for the whole sign-up, which was Player 1's.
+ */
+function teeForPlayer(registration, playerNumber) {
+    const player = registration && registration[`player${playerNumber}`];
+    const own = normalizeTeeOrEmpty(player && player.tee);
+    if (own) return own;
+    if (playerNumber === 1 && player) return normalizeTeeOrEmpty(registration.tee);
+    return '';
+}
+
 // Message for a tee the player isn't old enough for
 function teeNotAllowedMessage(tee, playerName) {
     const who = playerName ? ` for ${playerName}` : '';
@@ -105,5 +118,7 @@ module.exports = {
     ageOn,
     allowedTeesForBirthdate,
     allowedTeesForPlayer,
-    teeNotAllowedMessage
+    findMemberForPlayer,
+    teeNotAllowedMessage,
+    teeForPlayer
 };

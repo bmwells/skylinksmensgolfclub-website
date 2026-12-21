@@ -216,15 +216,11 @@ async function handleCompletedPayment(session) {
                             .split(',').map(n => parseInt(n, 10)).filter(n => !Number.isNaN(n)),
                         createdAt: new Date(session.created * 1000),
                         updatedAt: new Date(session.created * 1000),
-                        cartOption: mainPlayer.cartOption || '',
                         startTime: mainPlayer.startingTime || 'Doesn\'t Matter',
-                        tee: normalizeTee(mainPlayer.tee), // "Blue" | "White" | "Red"
                         customerEmail: session.customer_email || metadata.customerEmail || '',
                         customerName: metadata.customerName || '',
                         player1: null,
                         player2: null,
-                        player3: null,
-                        player4: null,
                         notes: metadata[`item_${i}_notes`] || '' // <-- added notes field
                     };
                     
@@ -241,6 +237,7 @@ async function handleCompletedPayment(session) {
                             index: '',
                             sidePot: mainPlayer.sidePots === 'true' || mainPlayer.sidePot === true,
                             roulette: mainPlayer.roulette === 'true' || mainPlayer.roulette === true,
+                            tee: normalizeTee(mainPlayer.tee), // "Blue" | "White" | "Red"
                             memberId: null
                         };
                         console.log(`  Player1 sidePot: ${registration.player1.sidePot}, roulette: ${registration.player1.roulette}`);
@@ -253,23 +250,14 @@ async function handleCompletedPayment(session) {
                     if (additionalPlayers && additionalPlayers.length > 0) {
                         console.log(`Processing ${additionalPlayers.length} additional players`);
                         
-                        // Sign-ups allow only one additional player (Player 2); slots 3-4
-                        // stay empty for admins to fill in the Foursome Manager
-                        for (let j = 0; j < Math.min(additionalPlayers.length, 1); j++) {
-                            const playerKey = `player${j + 2}`;
-                            const player = additionalPlayers[j];
+                        // Sign-ups have one additional player: Player 2
+                        {
+                            const playerKey = 'player2';
+                            const player = additionalPlayers[0];
                             
                             if (player && (player.name || player.fullName)) {
-                                // Only Player 2 (j === 0) can have sidePots
-                                let playerSidePots = false;
-                                if (j === 0) {
-                                    // This is Player 2 - read sidePots from metadata
-                                    playerSidePots = player.sidePots === true || player.sidePots === 'true';
-                                    console.log(`  Player 2 sidePots from metadata: ${playerSidePots}`);
-                                } else {
-                                    // Player 3 and 4 never have sidePots
-                                    console.log(`  Player ${j + 2} sidePots: false (only Player 2 can have sidePots)`);
-                                }
+                                const playerSidePots = player.sidePots === true || player.sidePots === 'true';
+                                console.log(`  Player 2 sidePots from metadata: ${playerSidePots}`);
                                 
                                 registration[playerKey] = {
                                     name: player.name || player.fullName || '',
@@ -280,29 +268,18 @@ async function handleCompletedPayment(session) {
                                     index: '',
                                     sidePot: playerSidePots,
                                     roulette: false, // Roulette is only for player1
+                                    tee: normalizeTee(player.tee), // "Blue" | "White" | "Red"
                                     memberId: null
                                 };
                                 console.log(`  ${playerKey} sidePot: ${playerSidePots}, roulette: false`);
-                            } else if (player) {
-                                console.log(`⚠️ Player ${j + 2} has no name data:`, player);
-                                registration[playerKey] = null;
                             } else {
-                                console.log(`⚠️ Player ${j + 2} is undefined or null`);
+                                console.log('⚠️ Player 2 has no name data:', player);
                                 registration[playerKey] = null;
                             }
-                        }
-                        
-                        // Ensure remaining slots are null
-                        for (let j = Math.min(additionalPlayers.length, 1); j < 3; j++) {
-                            const playerKey = `player${j + 2}`;
-                            registration[playerKey] = null;
-                            console.log(`➡️ Set ${playerKey} to null (no player data)`);
                         }
                     } else {
                         console.log('No additional players to process');
                         registration.player2 = null;
-                        registration.player3 = null;
-                        registration.player4 = null;
                     }
                     
                     // Try to match players with members
@@ -317,19 +294,16 @@ async function handleCompletedPayment(session) {
                         }
                     }
                     
-                    for (let j = 2; j <= 4; j++) {
-                        const playerKey = `player${j}`;
-                        if (registration[playerKey]) {
-                            const member = await findMember(membersCollection, registration[playerKey]);
-                            if (member) {
-                                registration[playerKey].memberId = member._id;
-                                registration[playerKey].entryNum = member.entryNum || null;
-                                registration[playerKey].index = member.index || '';
-                                console.log(`  Updated ${playerKey} entryNum:`, member.entryNum);
-                                console.log(`  Updated ${playerKey} index:`, member.index);
-                            } else {
-                                console.log(`❌ No member found for ${playerKey}`);
-                            }
+                    if (registration.player2) {
+                        const member = await findMember(membersCollection, registration.player2);
+                        if (member) {
+                            registration.player2.memberId = member._id;
+                            registration.player2.entryNum = member.entryNum || null;
+                            registration.player2.index = member.index || '';
+                            console.log('  Updated player2 entryNum:', member.entryNum);
+                            console.log('  Updated player2 index:', member.index);
+                        } else {
+                            console.log('❌ No member found for player2');
                         }
                     }
                     

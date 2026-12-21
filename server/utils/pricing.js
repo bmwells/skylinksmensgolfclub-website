@@ -9,7 +9,6 @@ const MEMBERSHIP_PRODUCTS = {
     'new-membership': { name: 'New Membership', price: 109.00 }
 };
 
-const CART_OPTION_PRICE = 9.00;
 const MAX_ADDITIONAL_PLAYERS = 1; // Player 2 only
 const DEFAULT_SIDE_POT_PRICE = 25;
 const DEFAULT_ROULETTE_PRICE = 30;
@@ -104,7 +103,6 @@ function priceTournament(item, tournament, boardMembers = []) {
 
     if (sidePotEnabled && isChecked(form.sidePots)) total += sidePotPrice;
     if (rouletteEnabled && isChecked(form.roulette)) total += roulettePrice;
-    if (tournament.cartOption === true && form.cartOption === 'Cart') total += CART_OPTION_PRICE;
 
     // Only Player 2 is allowed; extra players (e.g. from an old saved cart)
     // are dropped so they are neither charged nor registered

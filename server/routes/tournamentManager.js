@@ -4,13 +4,51 @@ const router = express.Router();
 const { ObjectId } = require('mongodb');
 const { connectDB } = require('../../db');
 const { requireAdmin } = require('../auth');
-const { normalizeTee } = require('../utils/tee');
+const { normalizeTeeOrEmpty, findMemberForPlayer } = require('../utils/tee');
+const { normalizeBirthdate } = require('../utils/birthdate');
 const { 
     parseExcelFile, 
     parseCsvTsvFile, 
     createExcelWorkbook, 
-    createCsvTsvText 
+    createCsvTsvText,
+    PLAYER_COUNT
 } = require('../utils/tournamentImportExport');
+
+// A sign-up holds Player 1 and Player 2
+function isValidPlayerNumber(n) {
+    const num = Number(n);
+    return Number.isInteger(num) && num >= 1 && num <= PLAYER_COUNT;
+}
+
+/**
+ * Each player's birthdate from their member record, for the export:
+ * one { 1: 'YYYY-MM-DD', 2: ... } per entry ('' when not a member or unknown).
+ * Uses the player's memberId when there is one, otherwise the same name +
+ * email/GHIN match the tee age check uses.
+ */
+async function birthdatesForEntries(db, entries) {
+    const members = db.collection('members');
+    return Promise.all(entries.map(async (entry) => {
+        const result = {};
+        for (let n = 1; n <= PLAYER_COUNT; n++) {
+            const player = entry[`player${n}`];
+            result[n] = '';
+            if (!player) continue;
+            try {
+                let member = null;
+                const memberId = player.memberId && (player.memberId.$oid || player.memberId);
+                if (memberId && ObjectId.isValid(String(memberId))) {
+                    member = await members.findOne({ _id: new ObjectId(String(memberId)) }, { projection: { birthdate: 1 } });
+                }
+                if (!member) member = await findMemberForPlayer(db, player);
+                result[n] = (member && normalizeBirthdate(member.birthdate)) || '';
+            } catch (error) {
+                console.error(`Error looking up birthdate for player ${n}:`, error);
+            }
+        }
+        return result;
+    }));
+}
 
 // Get tournament registrations
 router.get('/:tournamentId', requireAdmin, async (req, res) => {
@@ -34,7 +72,7 @@ router.get('/:tournamentId', requireAdmin, async (req, res) => {
             const enrichedEntry = { ...entry };
             
             // Enrich each player with full member data if they have a memberId
-            for (let i = 1; i <= 4; i++) {
+            for (let i = 1; i <= PLAYER_COUNT; i++) {
                 const playerKey = `player${i}`;
                 if (entry[playerKey] && entry[playerKey].memberId) {
                     try {
@@ -83,11 +121,11 @@ router.get('/:tournamentId', requireAdmin, async (req, res) => {
     }
 });
 
-// Update foursome details (Player 1, start time, cart option, notes, etc.)
+// Update foursome details (Player 1, start time, notes, etc.)
 router.put('/foursome/:tournamentId/:entryId', requireAdmin, async (req, res) => {
     try {
         const { tournamentId, entryId } = req.params;
-        const { player1, startTime, tee, cartOption, sidePot, roulette, notes } = req.body;
+        const { player1, startTime, tee, sidePot, roulette, notes } = req.body;
         
         const db = await connectDB();
         const collection = db.collection('tournament-registrations');
@@ -149,6 +187,10 @@ router.put('/foursome/:tournamentId/:entryId', requireAdmin, async (req, res) =>
                 };
             }
             
+            // Player 1's tee (older callers sent it as `tee` on the request)
+            const player1Tee = normalizeTeeOrEmpty(player1.tee !== undefined ? player1.tee : tee);
+            if (player1Tee) playerObject.tee = player1Tee;
+            
             // Only update if we have a valid player object
             if (playerObject.name && playerObject.name.trim() !== '') {
                 updateData.player1 = playerObject;
@@ -157,8 +199,6 @@ router.put('/foursome/:tournamentId/:entryId', requireAdmin, async (req, res) =>
         
         // Update other fields
         if (startTime !== undefined) updateData.startTime = startTime;
-        if (tee !== undefined) updateData.tee = normalizeTee(tee);
-        if (cartOption !== undefined) updateData.cartOption = cartOption;
         if (sidePot !== undefined) updateData.sidePot = sidePot;
         if (roulette !== undefined) updateData.roulette = roulette;
         if (notes !== undefined) updateData.notes = notes;
@@ -188,6 +228,10 @@ router.put('/:tournamentId/:entryId', requireAdmin, async (req, res) => {
     try {
         const { tournamentId, entryId } = req.params;
         const { playerNumber, action, memberId, memberData } = req.body;
+        
+        if (!isValidPlayerNumber(playerNumber)) {
+            return res.status(400).json({ error: 'Player number must be 1 or 2' });
+        }
         
         const db = await connectDB();
         const collection = db.collection('tournament-registrations');
@@ -322,11 +366,7 @@ router.post('/:tournamentId', requireAdmin, async (req, res) => {
             paymentAmount: 0,
             player1: null,
             player2: null,
-            player3: null,
-            player4: null,
-            cartOption: '',
             startTime: 'Doesn\'t Matter',
-            tee: 'Blue',
             sidePot: false,
             roulette: false,
             notes: '' // Ensure notes field exists
@@ -343,6 +383,26 @@ router.post('/:tournamentId', requireAdmin, async (req, res) => {
         });
     } catch (error) {
         console.error('Error creating empty registration:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// Delete every foursome (sign-up) for a tournament. Registered before
+// '/:tournamentId/:entryId' so "/all/<id>" isn't read as an entry id.
+router.delete('/all/:tournamentId', requireAdmin, async (req, res) => {
+    try {
+        const tournamentId = String(req.params.tournamentId || '').trim();
+        if (!tournamentId) {
+            return res.status(400).json({ error: 'Tournament is required' });
+        }
+        
+        const db = await connectDB();
+        const result = await db.collection('tournament-registrations').deleteMany({ tournamentId: tournamentId });
+        
+        console.log(`Deleted all foursomes for ${tournamentId}: ${result.deletedCount}`);
+        res.json({ success: true, deletedCount: result.deletedCount });
+    } catch (error) {
+        console.error('Error deleting all foursomes:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -443,8 +503,10 @@ router.get('/export/:tournamentId', requireAdmin, async (req, res) => {
         // Get all entries for this tournament
         const entries = await collection.find({ tournamentId: tournamentId }).toArray();
         
+        const birthdates = await birthdatesForEntries(db, entries);
+        
         if (format === 'xlsx') {
-            const buffer = await createExcelWorkbook(entries);
+            const buffer = await createExcelWorkbook(entries, birthdates);
             
             res.setHeader('Content-Disposition', `attachment; filename="${tournamentId}-registrations.xlsx"`);
             res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -453,7 +515,7 @@ router.get('/export/:tournamentId', requireAdmin, async (req, res) => {
         } else if (format === 'csv' || format === 'tsv') {
             const delimiter = format === 'tsv' ? '\t' : ',';
             
-            const csvData = createCsvTsvText(entries, delimiter);
+            const csvData = createCsvTsvText(entries, delimiter, birthdates);
             
             res.setHeader('Content-Disposition', `attachment; filename="${tournamentId}-registrations.${format}"`);
             res.setHeader('Content-Type', format === 'csv' ? 'text/csv' : 'text/tab-separated-values');

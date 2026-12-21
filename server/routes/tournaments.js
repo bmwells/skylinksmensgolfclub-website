@@ -1,6 +1,6 @@
 // server/routes/tournaments.js
 const express = require('express');
-const { normalizeTee } = require('../utils/tee');
+const { normalizeTee, normalizeTeeOrEmpty } = require('../utils/tee');
 const router = express.Router();
 const { ObjectId } = require('mongodb');
 const { connectDB } = require('../../db');
@@ -156,7 +156,7 @@ router.get('/:id/registrations', requireAdmin, async (req, res) => {
             const enrichedRegistration = { ...registration };
             
             // Enrich each player with full member data if they have a memberId
-            for (let i = 1; i <= 4; i++) {
+            for (let i = 1; i <= 2; i++) {
                 const playerKey = `player${i}`;
                 if (registration[playerKey] && registration[playerKey].memberId) {
                     try {
@@ -231,11 +231,7 @@ router.post('/:id/registrations', requireAdmin, async (req, res) => {
             paymentAmount: 0,
             player1: null,
             player2: null,
-            player3: null,
-            player4: null,
-            cartOption: '',
             startTime: 'Doesn\'t Matter',
-            tee: 'Blue',
             sidePot: false,
             roulette: false
         };
@@ -262,6 +258,10 @@ router.put('/:id/registrations/:registrationId', requireAdmin, async (req, res) 
         const tournamentId = req.params.id;
         const registrationId = req.params.registrationId;
         const updateData = req.body;
+        // A sign-up holds Player 1 and Player 2; Cart Option no longer exists
+        delete updateData.player3;
+        delete updateData.player4;
+        delete updateData.cartOption;
         const db = await connectDB();
         const collection = db.collection('tournament-registrations');
         
@@ -294,7 +294,7 @@ router.put('/:id/registrations/:registrationId', requireAdmin, async (req, res) 
         updateData.updatedAt = new Date();
         
         // Handle player data updates
-        for (let i = 1; i <= 4; i++) {
+        for (let i = 1; i <= 2; i++) {
             const playerKey = `player${i}`;
             if (updateData[playerKey]) {
                 // Ensure player has proper fields
@@ -319,6 +319,11 @@ router.put('/:id/registrations/:registrationId', requireAdmin, async (req, res) 
                     updateData[playerKey].roulette = Boolean(updateData[playerKey].roulette);
                 }
                 
+                // Each player's tee: "Blue" | "White" | "Red" ('' = not specified)
+                if (updateData[playerKey].tee !== undefined) {
+                    updateData[playerKey].tee = normalizeTeeOrEmpty(updateData[playerKey].tee);
+                }
+                
                 // If setting to null/empty
                 if (updateData[playerKey] === null || updateData[playerKey] === '') {
                     updateData[playerKey] = null;
@@ -326,13 +331,9 @@ router.put('/:id/registrations/:registrationId', requireAdmin, async (req, res) 
             }
         }
         
-        // Handle startTime and cartOption
+        // Handle startTime
         if (updateData.startTime !== undefined) {
             updateData.startTime = updateData.startTime.trim();
-        }
-        
-        if (updateData.cartOption !== undefined) {
-            updateData.cartOption = updateData.cartOption.trim();
         }
         
         if (updateData.tee !== undefined) {

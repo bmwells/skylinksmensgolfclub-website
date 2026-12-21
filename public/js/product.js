@@ -436,6 +436,14 @@
             }
         });
 
+        // Tees: all three listed again with Blue selected, and each player's
+        // list re-checked (by age) whenever their details change
+        if (modalState.isTournament && window.TeeSelect) {
+            window.TeeSelect.reset();
+            window.TeeSelect.bind(1);
+            window.TeeSelect.bind(2);
+        }
+
         // Clear error messages
         const errors = backdrop.querySelectorAll('.member-error, .field-error, .member-verification');
         errors.forEach(error => {
@@ -523,20 +531,6 @@
     // Update modal display based on tournament options
     function updateModalBasedOnTournament() {
         if (!tournamentData) return;
-        
-        // Show/hide cart option dropdown based on tournament data
-        const cartOptionContainer = document.getElementById('cart-option-container');
-        const cartOptionSelect = document.getElementById('cart-option');
-        
-        if (cartOptionContainer && cartOptionSelect) {
-            if (tournamentData.cartOption === true) {
-                cartOptionContainer.style.display = 'block';
-                cartOptionSelect.required = true;
-            } else {
-                cartOptionContainer.style.display = 'none';
-                cartOptionSelect.required = false;
-            }
-        }
         
         // Show/hide addon options container based on tournament options
         const addonContainer = document.getElementById('addon-options-container');
@@ -628,22 +622,20 @@
         if (loadingTees) return; // ignore extra clicks while the tee lookup runs
         if (!validateStep1()) return;
 
-        // Offer only the tees Player 1's age allows (under 60: Blue;
-        // 60-69: Blue and White; 70+ or no birthdate saved: all three)
-        if (modalState.isTournament && typeof window.refreshTeeOptions === 'function') {
+        // Player 1's tee must suit their age (under 60: Blue; 60-69: Blue
+        // and White; 70+, no birthdate saved, or not a member: all three)
+        if (modalState.isTournament && window.TeeSelect) {
             const nextButton = document.getElementById('member-modal-next');
             loadingTees = true;
             if (nextButton) nextButton.disabled = true;
+            let teeOk = true;
             try {
-                await window.refreshTeeOptions({
-                    name: document.getElementById('modal-name')?.value.trim(),
-                    email: document.getElementById('modal-email')?.value.trim(),
-                    ghin: document.getElementById('modal-ghin')?.value.trim()
-                });
+                teeOk = await window.TeeSelect.confirm(1);
             } finally {
                 loadingTees = false;
                 if (nextButton) nextButton.disabled = false;
             }
+            if (!teeOk) return;
         }
 
         modalState.step = 2;
@@ -732,16 +724,6 @@
                 }
             }
             return false;
-        }
-
-        // Cart option validation if enabled
-        if (tournamentData && tournamentData.cartOption === true) {
-            const cartOptionSelect = document.getElementById('cart-option');
-            if (!cartOptionSelect || !cartOptionSelect.value) {
-                alert('Please select a cart option.');
-                cartOptionSelect?.focus();
-                return false;
-            }
         }
 
         return true;
@@ -837,7 +819,6 @@
             const sidePotsCheckbox = document.getElementById('side-pots');
             const rouletteCheckbox = document.getElementById('roulette');
             const startingTimeSelect = document.getElementById('starting-time');
-            const cartOptionSelect = document.getElementById('cart-option');
             const player2SidePotsCheckbox = document.getElementById('player2-sidepots');
             
             // Only include side pots if option is enabled and checkbox exists
@@ -856,21 +837,10 @@
             
             formData.startingTime = startingTimeSelect ? startingTimeSelect.value : '';
 
-            // Tee for this sign-up: Blue (default), White (60+) or Red (70+)
+            // Player 1's tee: Blue (default), White (60+) or Red (70+)
             const teeSelect = document.getElementById('tee-select');
             formData.tee = teeSelect && teeSelect.value ? teeSelect.value : 'Blue';
 
-            // Add cart option if enabled
-            let cartOptionAddedPrice = 0;
-            if (tournamentData && tournamentData.cartOption === true && cartOptionSelect) {
-                formData.cartOption = cartOptionSelect.value;
-                // Add $9 if cart option is "Cart"
-                if (cartOptionSelect.value === 'Cart') {
-                    cartOptionAddedPrice = 9.00;
-                    formData.cartOptionAddedPrice = cartOptionAddedPrice;
-                }
-            }
-            
             // Calculate add-ons with dynamic prices
             let addons = [];
             let addonsTotal = 0;
@@ -936,7 +906,9 @@
                         phone: playerPhoneInput ? playerPhoneInput.value.trim() : '',
                         ghin: playerGhinInput ? playerGhinInput.value.trim() : '',
                         payForPlayer: payCheckbox ? payCheckbox.checked : false,
-                        sidePots: playerSidePots // Store side pots flag for Player 2
+                        sidePots: playerSidePots, // Store side pots flag for Player 2
+                        // Player 2's tee: Blue (default), White (60+) or Red (70+)
+                        tee: document.getElementById(`tee-select${i}`)?.value || 'Blue'
                     };
                     
                     additionalPlayers.push(playerData);
@@ -958,13 +930,12 @@
                 formData.notes = '';
             }
             
-            // Update total price: base price + addons (includes Player 1 & Player 2 side pots) + cart option + additional player fees
-            totalPrice = basePrice + addonsTotal + cartOptionAddedPrice + additionalPlayersTotalFee;
+            // Update total price: base price + addons (includes Player 1 & Player 2 side pots) + additional player fees
+            totalPrice = basePrice + addonsTotal + additionalPlayersTotalFee;
             
             // Store tournament info
             formData.tournamentTitle = tournamentData ? tournamentData.title : currentProduct.name;
             formData.tournamentPrice = tournamentData ? tournamentData.price : 0;
-            formData.cartOptionEnabled = tournamentData ? tournamentData.cartOption : false;
             formData.sidePotOptionEnabled = tournamentData ? (tournamentData.sidePotOption !== false) : false;
             formData.rouletteOptionEnabled = tournamentData ? (tournamentData.rouletteOption !== false) : false;
         }
@@ -991,8 +962,6 @@
                 (tournamentData && tournamentData.roulette ? parseFloat(tournamentData.roulette) : 30) : null,
             sidePotPrice: currentProduct.type === 'tournament' ? 
                 (tournamentData && tournamentData.sidePot ? parseFloat(tournamentData.sidePot) : 25) : null,
-            cartOptionEnabled: currentProduct.type === 'tournament' && tournamentData ? 
-                tournamentData.cartOption : false,
             sidePotOptionEnabled: currentProduct.type === 'tournament' && tournamentData ? 
                 (tournamentData.sidePotOption !== false) : false,
             rouletteOptionEnabled: currentProduct.type === 'tournament' && tournamentData ? 
@@ -1023,9 +992,23 @@
         goToStep2();
     }
 
-    function handleSave() {        
+    let checkingSaveTees = false;
+
+    async function handleSave() {        
+        if (checkingSaveTees) return; // ignore extra clicks while tees are checked
         if (currentProduct.type === 'tournament' && modalState.step === 2) {
             if (!validateStep2()) return;
+            // Player 2's tee must suit their age (any tee if not a member)
+            if (window.TeeSelect) {
+                checkingSaveTees = true;
+                let teeOk = true;
+                try {
+                    teeOk = await window.TeeSelect.confirm(2);
+                } finally {
+                    checkingSaveTees = false;
+                }
+                if (!teeOk) return;
+            }
         } else {
             if (!validateStep1()) return;
         }
@@ -1415,7 +1398,7 @@
             console.log('Setting tournament data:', data);
             tournamentData = data;
             
-            // If modal is open, update the prices and cart option
+            // If modal is open, update the prices and options
             if (document.getElementById('member-modal-backdrop') && 
                 document.getElementById('member-modal-backdrop').classList.contains('active')) {
                 updateModalPrices();
