@@ -139,7 +139,10 @@
                     const formattedPrice = '$' + parseFloat(data.price).toFixed(2);
                     document.getElementById('tournament-price').textContent = formattedPrice;
                 }
-                if (data.description) {
+                if (!data.description || !data.description.trim()) {
+                    // No description, leave the area blank
+                    document.getElementById('tournament-description').innerHTML = '';
+                } else {
                     // Parse description with line breaks and add schedule link at the end
                     const scheduleLink = '<br><strong>For more details check the <a href="/schedule/" style="color: #2a5c3d; text-decoration: underline;">Schedule</a></strong>';
                     
