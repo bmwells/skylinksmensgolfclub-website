@@ -543,6 +543,10 @@ async function renderCart() {
                         const sidePotPrice = item.sidePotPrice || 25;
                         details += ` + Side Pots $${sidePotPrice}`;
                     }
+                    if (playerNum === 2 && p.roulette) {
+                        const roulettePrice = item.roulettePrice || 30;
+                        details += ` + Roulette $${roulettePrice}`;
+                    }
                     return details;
                 }).join(', ');
                 details.push(`Additional Player: ${playerDetails}`);
@@ -762,6 +766,8 @@ function openTournamentEditModal(item, tournamentData = null) {
                             console.log('Setting Player 2 side pots checked to:', player.sidePots || false);
                             sidePotsCheckbox.checked = player.sidePots || false;
                         }
+                        const rouletteCheckbox = document.getElementById('player2-roulette');
+                        if (rouletteCheckbox) rouletteCheckbox.checked = player.roulette === true;
                     }
                 }
             }
@@ -791,6 +797,8 @@ function openTournamentEditModal(item, tournamentData = null) {
             if (roulettePriceEl) roulettePriceEl.textContent = '$' + (item.roulettePrice || 30);
             if (sidePotPriceEl) sidePotPriceEl.textContent = '$' + (item.sidePotPrice || 25);
             if (player2SidePotPriceEl) player2SidePotPriceEl.textContent = '$' + (item.sidePotPrice || 25);
+            const player2RoulettePriceEl = document.getElementById('player2-roulette-price');
+            if (player2RoulettePriceEl) player2RoulettePriceEl.textContent = '$' + (item.roulettePrice || 30);
 
             // Double-check starting time after a delay (in case the dropdown was re-rendered)
             setTimeout(() => {
@@ -1180,6 +1188,17 @@ function saveTournamentEditModal() {
                     }
                 }
             }
+
+            // Player 2 Roulette (only when the tournament offers roulette)
+            let playerRoulette = false;
+            if (i === 2 && item.rouletteOptionEnabled !== false) {
+                const rouletteCheckbox = document.getElementById('player2-roulette');
+                playerRoulette = !!(rouletteCheckbox && rouletteCheckbox.checked);
+                if (playerRoulette) {
+                    addons.push({ name: 'Roulette (Player 2)', price: roulettePrice });
+                    addonsTotal += roulettePrice;
+                }
+            }
             
             const playerData = {
                 name: nameInput.value,
@@ -1188,6 +1207,7 @@ function saveTournamentEditModal() {
                 ghin: document.getElementById(`modal-ghin${i}`).value,
                 payForPlayer: payCheckbox ? payCheckbox.checked : false,
                 sidePots: playerSidePots,
+                roulette: playerRoulette,
                 tee: normalizeTeeValue(teeSelectFor(i)?.value)
             };
             additionalPlayers.push(playerData);

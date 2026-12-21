@@ -123,7 +123,23 @@
       </div>
     </div>
     
-    <!-- Side Pot and Roulette Option Toggles -->
+    <!-- Option toggles. Left: Side Pot (top), Roulette (bottom).
+         Right: Tournament Entry is Open (top), Pin in Admin Manager (bottom). -->
+    <div class="form-row">
+      <div style="flex: 1; display: flex; align-items: center; padding-top: 15px;">
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="tournament-side-pot-option">
+          <span>Show Side Pot Option</span>
+        </label>
+      </div>
+      <div style="flex: 1; display: flex; align-items: center; padding-top: 15px;">
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="tournament-active">
+          <span>Tournament Entry is Open</span>
+        </label>
+      </div>
+    </div>
+    
     <div class="form-row">
       <div style="flex: 1; display: flex; align-items: center; padding-top: 15px;">
         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
@@ -133,31 +149,11 @@
       </div>
       <div style="flex: 1; display: flex; align-items: center; padding-top: 15px;">
         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-          <input type="checkbox" id="tournament-side-pot-option">
-          <span>Show Side Pot Option</span>
-        </label>
-      </div>
-    </div>
-    
-    <div class="form-row">
-      <div style="flex: 1; display: flex; align-items: center; padding-top: 25px;">
-        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-          <input type="checkbox" id="tournament-active">
-          <span>Tournament Entry is Open</span>
-        </label>
-      </div>
-      <div style="flex: 1;"></div> <!-- Empty div to maintain layout -->
-    </div>
-    
-    <div class="form-row">
-      <div style="flex: 1; display: flex; align-items: center; padding-top: 25px;">
-        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
           <input type="checkbox" id="tournament-pinned">
           <span>Pin in Admin Manager</span>
           <span style="color: #666; font-size: 0.9rem;">(📌 Shows first in tabs)</span>
         </label>
       </div>
-      <div style="flex: 1;"></div> <!-- Empty div to maintain layout -->
     </div>
     
     <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #eee;">

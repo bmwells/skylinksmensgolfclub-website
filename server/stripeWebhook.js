@@ -257,7 +257,8 @@ async function handleCompletedPayment(session) {
                             
                             if (player && (player.name || player.fullName)) {
                                 const playerSidePots = player.sidePots === true || player.sidePots === 'true';
-                                console.log(`  Player 2 sidePots from metadata: ${playerSidePots}`);
+                                const playerRoulette = player.roulette === true || player.roulette === 'true';
+                                console.log(`  Player 2 sidePots from metadata: ${playerSidePots}, roulette: ${playerRoulette}`);
                                 
                                 registration[playerKey] = {
                                     name: player.name || player.fullName || '',
@@ -267,11 +268,11 @@ async function handleCompletedPayment(session) {
                                     entryNum: null,
                                     index: '',
                                     sidePot: playerSidePots,
-                                    roulette: false, // Roulette is only for player1
+                                    roulette: playerRoulette,
                                     tee: normalizeTee(player.tee), // "Blue" | "White" | "Red"
                                     memberId: null
                                 };
-                                console.log(`  ${playerKey} sidePot: ${playerSidePots}, roulette: false`);
+                                console.log(`  ${playerKey} sidePot: ${playerSidePots}, roulette: ${playerRoulette}`);
                             } else {
                                 console.log('⚠️ Player 2 has no name data:', player);
                                 registration[playerKey] = null;

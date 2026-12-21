@@ -526,6 +526,19 @@
                 checkbox.checked = false;
             }
         }
+
+        // Player 2 Roulette: shown only when the tournament offers roulette
+        const rouletteContainer = document.getElementById('player2-roulette-container');
+        const roulettePriceSpan = document.getElementById('player2-roulette-price');
+        const rouletteCheckbox = document.getElementById('player2-roulette');
+        if (rouletteContainer) {
+            const rouletteEnabled = tournamentData && tournamentData.rouletteOption !== false;
+            const roulettePrice = tournamentData && tournamentData.roulette ?
+                parseFloat(tournamentData.roulette) : 30;
+            rouletteContainer.style.display = rouletteEnabled ? 'flex' : 'none';
+            if (roulettePriceSpan) roulettePriceSpan.textContent = '$' + roulettePrice.toFixed(2);
+            if (rouletteCheckbox) rouletteCheckbox.checked = false;
+        }
     }
 
     // Update modal display based on tournament options
@@ -580,6 +593,10 @@
             }
             if (player2SidePotPriceEl) {
                 player2SidePotPriceEl.textContent = '$' + sidePotPrice.toFixed(2);
+            }
+            const player2RoulettePriceEl = document.getElementById('player2-roulette-price');
+            if (player2RoulettePriceEl) {
+                player2RoulettePriceEl.textContent = '$' + roulettePrice.toFixed(2);
             }
             if (rouletteCheckbox) {
                 rouletteCheckbox.value = roulettePrice;
@@ -820,6 +837,7 @@
             const rouletteCheckbox = document.getElementById('roulette');
             const startingTimeSelect = document.getElementById('starting-time');
             const player2SidePotsCheckbox = document.getElementById('player2-sidepots');
+            const player2RouletteCheckbox = document.getElementById('player2-roulette');
             
             // Only include side pots if option is enabled and checkbox exists
             if (sidePotsCheckbox && tournamentData && tournamentData.sidePotOption !== false) {
@@ -899,6 +917,16 @@
                             addonsTotal += player2SidePotPrice;
                         }
                     }
+
+                    // Player 2 Roulette - only when the tournament offers roulette
+                    let playerRoulette = false;
+                    if (i === 2 && player2RouletteCheckbox && tournamentData && tournamentData.rouletteOption !== false) {
+                        playerRoulette = player2RouletteCheckbox.checked;
+                        if (playerRoulette) {
+                            addons.push({ name: 'Roulette (Player 2)', price: roulettePrice });
+                            addonsTotal += roulettePrice;
+                        }
+                    }
                     
                     const playerData = {
                         name: playerFormattedName,
@@ -907,6 +935,7 @@
                         ghin: playerGhinInput ? playerGhinInput.value.trim() : '',
                         payForPlayer: payCheckbox ? payCheckbox.checked : false,
                         sidePots: playerSidePots, // Store side pots flag for Player 2
+                        roulette: playerRoulette,
                         // Player 2's tee: Blue (default), White (60+) or Red (70+)
                         tee: document.getElementById(`tee-select${i}`)?.value || 'Blue'
                     };

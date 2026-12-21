@@ -113,6 +113,7 @@ function priceTournament(item, tournament, boardMembers = []) {
     additionalPlayers.forEach((player, idx) => {
         if (!player || !String(player.name || '').trim()) return;
         if (idx === 0 && sidePotEnabled && isChecked(player.sidePots)) total += sidePotPrice;
+        if (idx === 0 && rouletteEnabled && isChecked(player.roulette)) total += roulettePrice;
         if (isChecked(player.payForPlayer)) {
             // Player 2's entry fee, paid by Player 1
             if (isBoard(player)) {

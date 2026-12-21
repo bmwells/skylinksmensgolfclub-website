@@ -126,16 +126,12 @@
         
         <!-- Step 2: Additional Player and Starting Time -->
         <style>
-            /* Player 2: tee on the left, Pay for Player / Side Pots on one line beside it */
-            .member-modal .p2-tee-row .p2-tee-col { flex: 0 0 38%; }
-            .member-modal .p2-tee-row .p2-checks-col {
-                display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-                align-self: flex-end; min-height: 46px;
+            /* Player 2: Pay for Player / Side Pots / Roulette on one line under GHIN + Tee */
+            .member-modal .p2-checks-row {
+                display: flex; align-items: center; gap: 8px 22px; flex-wrap: wrap; margin-top: 2px;
             }
-            .member-modal .p2-tee-row .p2-checks-col > div { white-space: nowrap; }
+            .member-modal .p2-checks-row > div { white-space: nowrap; }
             @media (max-width: 768px) {
-                .member-modal .p2-tee-row .p2-tee-col { flex: 1 1 auto; }
-                .member-modal .p2-tee-row .p2-checks-col { margin-top: 8px; min-height: 0; }
                 /* Notes is one line on desktop to save space; two lines on phones so the hint text fits */
                 #modal-notes { min-height: 64px; }
             }
@@ -171,18 +167,14 @@
                     </div>
                 </div>
 
+                <!-- Player 2's GHIN and tee side by side (the tee list only has
+                     the tees their age allows), with the checkboxes underneath -->
                 <div class="row">
                     <div class="col">
                         <label for="modal-ghin2">GHIN #</label>
                         <input id="modal-ghin2" placeholder="" maxlength="8" pattern="\d{1,8}" />
                     </div>
-                </div>
-
-                <!-- Player 2's tee (only the tees their age allows are listed),
-                     with the Pay for Player / Side Pots checkboxes beside it so
-                     step 2 still fits without scrolling -->
-                <div class="row p2-tee-row">
-                    <div class="col p2-tee-col">
+                    <div class="col">
                         <label for="tee-select2">Select Tee</label>
                         <select id="tee-select2" style="width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem;">
                             <option value="Blue" selected>Blue Tee</option>
@@ -190,23 +182,34 @@
                             <option value="Red">Red Tee (70+)</option>
                         </select>
                     </div>
-                    <div class="col p2-checks-col">
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <input type="checkbox" id="pay-player2" name="pay-player2" style="width: 18px; height: 18px;">
-                            <label for="pay-player2" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
-                                Pay for Player  
-                            </label>
-                        </div>
-                        <!-- Player 2 Side Pots Checkbox - CONDITIONAL -->
-                        <div id="player2-sidepot-container" style="display: none; align-items: center; gap: 10px;">
-                            <input type="checkbox" id="player2-sidepots" name="player2-sidepots" style="width: 18px; height: 18px;">
-                            <label for="player2-sidepots" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
-                                Side Pots (<span id="player2-sidepot-price">$25</span>)
-                            </label>
-                            <button type="button" class="info-icon" data-tooltip="Gross, Net Skins & Polies" aria-label="Side pots information">
-                                &#9432;
-                            </button>
-                        </div>
+                </div>
+
+                <div class="p2-checks-row">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <input type="checkbox" id="pay-player2" name="pay-player2" style="width: 18px; height: 18px;">
+                        <label for="pay-player2" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
+                            Pay for Player
+                        </label>
+                    </div>
+                    <!-- Player 2 Side Pots Checkbox - CONDITIONAL -->
+                    <div id="player2-sidepot-container" style="display: none; align-items: center; gap: 10px;">
+                        <input type="checkbox" id="player2-sidepots" name="player2-sidepots" style="width: 18px; height: 18px;">
+                        <label for="player2-sidepots" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
+                            Side Pots (<span id="player2-sidepot-price">$25</span>)
+                        </label>
+                        <button type="button" class="info-icon" data-tooltip="Gross, Net Skins & Polies" aria-label="Side pots information">
+                            &#9432;
+                        </button>
+                    </div>
+                    <!-- Player 2 Roulette Checkbox - CONDITIONAL -->
+                    <div id="player2-roulette-container" style="display: none; align-items: center; gap: 10px;">
+                        <input type="checkbox" id="player2-roulette" name="player2-roulette" style="width: 18px; height: 18px;">
+                        <label for="player2-roulette" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
+                            Roulette (<span id="player2-roulette-price">$30</span>)
+                        </label>
+                        <button type="button" class="info-icon" data-tooltip="Holes 1-3, 4-6, 7-9, 10-12, 13-15, 16-18. First 6, Middle 6, Last 6, Front 9, Back 9, Easiest 4 Holes, and Hardest 4 Holes." aria-label="Roulette information">
+                            &#9432;
+                        </button>
                     </div>
                 </div>
             </div>

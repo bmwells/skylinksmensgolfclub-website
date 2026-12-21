@@ -259,6 +259,19 @@
                     checkbox.checked = false;
                 }
             }
+            // Player 2 Roulette: shown only when the tournament offers roulette
+            // (keeps the saved choice; unchecked only when hidden)
+            const rouletteContainer = document.getElementById('player2-roulette-container');
+            const rouletteCheckbox = document.getElementById('player2-roulette');
+            const roulettePriceSpan = document.getElementById('player2-roulette-price');
+            if (rouletteContainer) {
+                const rouletteEnabled = tournamentData && tournamentData.rouletteOption !== false;
+                const roulettePrice = tournamentData && tournamentData.roulette ?
+                    parseFloat(tournamentData.roulette) : 30;
+                rouletteContainer.style.display = rouletteEnabled ? 'flex' : 'none';
+                if (roulettePriceSpan) roulettePriceSpan.textContent = '$' + roulettePrice.toFixed(2);
+                if (!rouletteEnabled && rouletteCheckbox) rouletteCheckbox.checked = false;
+            }
         }
         
         function updateEditModalPrices() {
@@ -496,14 +509,12 @@
             </div>
         </div>
 
+        <!-- Player 2's GHIN and tee side by side (only the tees their age allows are listed) -->
         <div class="row">
             <div class="col">
                 <label for="modal-ghin2">GHIN #</label>
                 <input id="modal-ghin2" maxlength="8" pattern="\d{1,8}" />
             </div>
-        </div>
-        <!-- Player 2's tee (only the tees their age allows are listed) -->
-        <div class="row">
             <div class="col">
                 <label for="tee-select2">Select Tee</label>
                 <select id="tee-select2">
@@ -514,7 +525,7 @@
             </div>
         </div>
 
-        <!-- Pay for Player and Side Pots checkboxes - positioned side by side like main modal -->
+        <!-- Pay for Player, Side Pots and Roulette checkboxes under GHIN + Tee, like the sign-up modal -->
         <div class="row">
             <div class="col" style="display: flex; align-items: center; gap: 20px; margin-top: 5px; flex-wrap: wrap;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -530,6 +541,16 @@
                         Side Pots (<span id="player2-sidepot-price">$25</span>)
                     </label>
                     <button type="button" class="info-icon" data-tooltip="Gross, Net Skins & Polies" aria-label="Side pots information">
+                        &#9432;
+                    </button>
+                </div>
+                <!-- Player 2 Roulette Checkbox - CONDITIONAL -->
+                <div id="player2-roulette-container" style="display: none; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="player2-roulette" name="player2-roulette" style="width: 18px; height: 18px;">
+                    <label for="player2-roulette" style="font-weight: normal; font-size: 0.95rem; margin: 0;">
+                        Roulette (<span id="player2-roulette-price">$30</span>)
+                    </label>
+                    <button type="button" class="info-icon" data-tooltip="Holes 1-3, 4-6, 7-9, 10-12, 13-15, 16-18. First 6, Middle 6, Last 6, Front 9, Back 9, Easiest 4 Holes, and Hardest 4 Holes." aria-label="Roulette information">
                         &#9432;
                     </button>
                 </div>

@@ -185,6 +185,9 @@ router.post('/create-checkout-session', async (req, res) => {
                             if (idx === 0 && player.sidePots) {
                                 formattedName += `, +SP`;
                             }
+                            if (idx === 0 && player.roulette) {
+                                formattedName += `, +RL`;
+                            }
                             
                             playerList.push(formattedName);
                         }
@@ -267,6 +270,7 @@ router.post('/create-checkout-session', async (req, res) => {
                         // Only include sidePots and tee for Player 2 (index 0)
                         if (playerIndex === 0) {
                             playerData.sidePots = (player.sidePots || false).toString();
+                            playerData.roulette = (player.roulette === true || player.roulette === 'true').toString();
                             playerData.tee = normalizeTee(player.tee);
                         }
                         
